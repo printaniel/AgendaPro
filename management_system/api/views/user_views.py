@@ -3,7 +3,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser
 from management_system.models import User
-from management_system.serializers import UserSerializer, PrivateProfessionalSerializer
+from management_system.api.serializers import UserSerializer, PrivateProfessionalSerializer
 
 
 class UserListView(ListAPIView):

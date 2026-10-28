@@ -4,9 +4,9 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from management_system.models import User
-from management_system.serializers import UserSerializer, PublicProfessionalSerializer
-from management_system.permissions import IsProfessionalOrAdmin, IsOwnerOrAdmin
-from management_system.services.service_exceptions import EntityNotFound
+from management_system.api.serializers import UserSerializer, PublicProfessionalSerializer
+from management_system.api.permissions import IsProfessionalOrAdmin, IsOwnerOrAdmin
+from management_system.domain.exceptions import EntityNotFound
 
 class ProfessionalCreateView(APIView):
     

@@ -3,8 +3,8 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.generics import ListAPIView, RetrieveAPIView, DestroyAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from management_system.serializers import ProfessionalServiceSerializer, ProfessionalServiceCreateSerializer
-from management_system.permissions import IsProfessionalOrAdmin, IsProfessionalServiceOwnerOrAdmin
+from management_system.api.serializers import ProfessionalServiceSerializer, ProfessionalServiceCreateSerializer
+from management_system.api.permissions import IsProfessionalOrAdmin, IsProfessionalServiceOwnerOrAdmin
 from management_system.models import ProfessionalService
 from django.shortcuts import get_object_or_404
 

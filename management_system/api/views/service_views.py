@@ -1,7 +1,7 @@
 from rest_framework.generics import ListAPIView, RetrieveAPIView, UpdateAPIView, DestroyAPIView, CreateAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from management_system.models import Service
-from management_system.serializers import ServiceSerializer
+from management_system.api.serializers import ServiceSerializer
 
 class ServiceCreateView(CreateAPIView):
     permission_classes = [IsAdminUser]

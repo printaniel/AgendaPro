@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.permissions import IsAuthenticated, IsAdminUser
-from management_system.serializers import (
+from management_system.api.serializers import (
     CustomerAppointmentSerializer,
     ProfessionalAppointmentSerializer,
     AppointmentUpdateSerializer,
@@ -12,8 +12,8 @@ from management_system.serializers import (
     )
 from management_system.models import Appointment
 from management_system.services.appointments_services import AppointmentService
-from management_system.services.service_exceptions import InvalidRole
-from management_system.permissions import IsAppointmentOwnerOrAdmin
+from management_system.domain.exceptions import InvalidRole
+from management_system.api.permissions import IsAppointmentOwnerOrAdmin
 from django.db import transaction
 
 

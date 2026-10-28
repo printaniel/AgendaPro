@@ -1,13 +1,9 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
-from management_system.views import appointment_views
-from management_system.views import (
-    user_views,
-    professional_views,
-    customer_views,
-    service_views,
-    professionalservice_views,
-    appointment_views
+from management_system.api.views import appointment_views, customer_views, professional_views, professionalservice_views, service_views
+from management_system.api.views import appointment_views
+from management_system.api.views import (
+    user_views
 )
 
 

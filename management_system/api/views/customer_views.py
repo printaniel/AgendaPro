@@ -3,10 +3,10 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.generics import ListAPIView, RetrieveAPIView, UpdateAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
-from management_system.serializers import UserSerializer
+from management_system.api.serializers import UserSerializer
 from management_system.models import User
-from management_system.permissions import IsCustomerOrAdmin, IsOwnerOrAdmin
-from management_system.services.service_exceptions import EntityNotFound
+from management_system.api.permissions import IsCustomerOrAdmin, IsOwnerOrAdmin
+from management_system.domain.exceptions import EntityNotFound
 
 
 class CustomerCreateView(APIView):

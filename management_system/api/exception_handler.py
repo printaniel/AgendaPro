@@ -2,7 +2,7 @@ from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 from rest_framework.views import set_rollback
 
-from management_system.services.service_exceptions import (
+from management_system.domain.exceptions import (
     AppointmentConflict,
     DomainException,
     EntityNotFound,
