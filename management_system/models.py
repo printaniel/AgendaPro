@@ -1,8 +1,9 @@
 from django.db import models
-from django.contrib.auth.models import AbstractUser, UserManager
+from django.contrib.auth.models import AbstractUser, UserManager as DjangoUserManager
 
 
 class UserQuerySet(models.QuerySet):
+    
     def customers(self):
         return self.filter(role = 'customer')
     
@@ -15,11 +16,15 @@ class UserQuerySet(models.QuerySet):
     def active_professionals(self):
         return self.filter(role = 'professional', is_active = True)
 
+class UserManager(DjangoUserManager.from_queryset(UserQuerySet)):
+    pass
 
 class User(AbstractUser):
-    ROLE = [("professional","Professional"), ("customer", "Customer")]
-    role = models.CharField(max_length = 50,choices = ROLE)
-    objects = UserManager.from_queryset(UserQuerySet)()
+    class Role(models.TextChoices):
+        PROFESSIONAL = 'professional', 'Professional'
+        CUSTOMER = 'customer', 'Customer'
+    role = models.CharField(max_length = 50,choices = Role.choices)
+    objects = UserManager()
     
     def __str__(self):
         return self.username
@@ -72,7 +77,7 @@ class Appointment(models.Model):
     customer = models.ForeignKey(User, on_delete = models.PROTECT, related_name = 'appointments_as_customer')
     professional = models.ForeignKey(User, on_delete = models.PROTECT, related_name = 'appointments_as_professional')
     service = models.ForeignKey(Service, on_delete = models.PROTECT)
-    appointment_date = models.DateTimeField()
+    start_at = models.DateTimeField()
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.CONFIRMED)
     create_at = models.DateTimeField(auto_now_add = True)
     cancelled_at = models.DateField(null = True, blank = True)
@@ -80,7 +85,7 @@ class Appointment(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-            fields = ['appointment_date','professional'],
+            fields = ['start_at','professional'],
             condition = models.Q(status = "confirmed"),
             name = 'unique_appointment_slot'
             ) ]

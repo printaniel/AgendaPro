@@ -13,7 +13,7 @@ from datetime import timedelta
 def pytest_configure(config):
     config.addinivalue_line(
         "markers",
-        "concurrency: tests que ejercitan condiciones de carrera (lentos, requiere transaction=True)",
+        "concurrency: tests que ejercitan condiciones de carrera)",
     )
 
 
@@ -92,12 +92,12 @@ def professionalservice_maker():
 
 @pytest.fixture
 def appointment_maker():
-    def _maker(professional, customer, service, appointment_date):
+    def _maker(professional, customer, service, start_at):
         return Appointment.objects.create(
             professional = professional,
             customer = customer,
             service = service,
-            appointment_date = appointment_date
+            start_at = start_at
         )
     return _maker
 

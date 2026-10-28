@@ -10,11 +10,12 @@ from management_system.api.serializers import (
     ReadAppointmentSerializer,
     BaseAppointmentSerializer
     )
-from management_system.models import Appointment
+from management_system.models import Appointment, User
 from management_system.services.appointments_services import AppointmentService
 from management_system.domain.exceptions import InvalidRole
 from management_system.api.permissions import IsAppointmentOwnerOrAdmin
-from django.db import transaction
+from management_system.api.command_builders import build_create_appointment_command
+
 
 
 class AppointmentCreateView(APIView):
@@ -23,19 +24,22 @@ class AppointmentCreateView(APIView):
 
     def post(self, request):
           
-        if request.user.role == 'professional':
-            serializer = ProfessionalAppointmentSerializer(data = request.data)
-        elif request.user.role == 'customer':
-            serializer = CustomerAppointmentSerializer(data = request.data)
-        else:
-            raise InvalidRole()
+        serializer = self._serializer_for(user = request.user, data = request.data)
                     
-        if serializer.is_valid():
-            with transaction.atomic():
-                appointment = AppointmentService.create_appointment(request.user, serializer.validated_data)
-            read_serializer = ReadAppointmentSerializer(instance = appointment)
-            return Response(read_serializer.data, status = status.HTTP_201_CREATED)
-        return Response({"error": serializer.errors}, status = status.HTTP_400_BAD_REQUEST)
+        serializer.is_valid(raise_exception = True)
+        command = build_create_appointment_command(request.user, serializer.validated_data)
+        appointment = AppointmentService.create_appointment(command)
+        read_serializer = ReadAppointmentSerializer(instance = appointment)
+        return Response(read_serializer.data, status = status.HTTP_201_CREATED)
+    
+    
+    @staticmethod
+    def _serializer_for(user, data):
+        if user.role == User.Role.PROFESSIONAL:
+            return ProfessionalAppointmentSerializer(data=data)
+        if user.role == User.Role.CUSTOMER:
+            return CustomerAppointmentSerializer(data=data)
+        raise InvalidRole()
 
 
 class AppointmentListView(ListAPIView):
@@ -59,12 +63,11 @@ class AppointmentUpdateView(APIView):
         self.check_object_permissions(request, appointment)
         serializer = AppointmentUpdateSerializer(instance = appointment, data = request.data, partial = True)
         
-        if serializer.is_valid():
-            AppointmentService.edit_appointment(appointment, serializer.validated_data, request.user)
-            read_serializer_result = ReadAppointmentSerializer(instance = appointment)    
-            return Response(read_serializer_result.data,status = status.HTTP_200_OK)
-        else:
-            return Response({"error":serializer.errors}, status = status.HTTP_400_BAD_REQUEST)
+        serializer.is_valid(raise_exception = True)
+        AppointmentService.edit_appointment(appointment, serializer.validated_data, request.user)
+        read_serializer_result = ReadAppointmentSerializer(instance = appointment)    
+        return Response(read_serializer_result.data,status = status.HTTP_200_OK)
+
 
 
 class AppointmentCancelView(APIView):

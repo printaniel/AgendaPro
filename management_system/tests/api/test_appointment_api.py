@@ -3,6 +3,7 @@ from django.urls import reverse
 from datetime import timedelta, datetime
 from management_system.models import Appointment
 from management_system.tests.factories import ProfessionalFactory, CustomerFactory, AppointmentFactory
+from management_system.api.command_builders import build_create_appointment_command
 from django.utils import timezone
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -20,7 +21,7 @@ class TestAppointmentCreateView:
             "professional": professional.id,
             "customer": customer.id,
             "service": service.id,
-            "appointment_date":datetime.now() + timedelta(days = 1)
+            "start_at":datetime.now() + timedelta(days = 1)
             }
         self.url = reverse('appointment_create')
     
@@ -30,13 +31,13 @@ class TestAppointmentCreateView:
     
     def test_create_with_past_date_not_allowed(self, customer_client):
         past_date = datetime.now() - timedelta(days = 1)
-        self.correct_data['appointment_date'] = past_date
+        self.correct_data['start_at'] = past_date
         data_with_past_date = self.correct_data.copy()
         
         response = customer_client.post(self.url, data = data_with_past_date)
                 
         assert response.status_code == 400
-        assert response.data['error']['appointment_date'][0] == 'The appointment date must be in the future'
+        assert 'start_at' in response.data
         
     
     def test_customer_doesnt_send_professional(self, customer_client):
@@ -45,7 +46,7 @@ class TestAppointmentCreateView:
         
         response = customer_client.post(self.url, data = data_without_professional)
         assert response.status_code == 400
-        assert 'professional' in response.data['error'].keys()
+        assert 'professional' in response.data
         
     
     def test_professional_doesnt_send_customer(self, professional_client):
@@ -54,7 +55,7 @@ class TestAppointmentCreateView:
     
         response = professional_client.post(self.url, data = data_without_customer)
         assert response.status_code == 400
-        assert 'customer' in response.data['error'].keys()
+        assert 'customer' in response.data
     
     def test_non_existing_service(self, customer_client):
         self.correct_data['service'] = 99999999
@@ -63,13 +64,13 @@ class TestAppointmentCreateView:
         response = customer_client.post(self.url, data = data_with_non_existing_service)
 
         assert response.status_code == 400
-        assert 'service' in response.data['error'].keys()
+        assert 'service' in response.data
 
     def test_professional_already_have_this_date_ocupated(self,appointment_maker, professional, customer, service, customer_client ):
         tomorrow_date = timezone.now() + timedelta(days = 1)
-        appointment = appointment_maker(professional, customer, service, appointment_date = tomorrow_date)
+        appointment = appointment_maker(professional, customer, service, start_at = tomorrow_date)
         appointment.save()
-        self.correct_data['appointment_date'] = tomorrow_date
+        self.correct_data['start_at'] = tomorrow_date
         
         response = customer_client.post(self.url, data = self.correct_data)
         
@@ -100,13 +101,9 @@ class TestAppointmentCreateView:
         def book(user):
             """Worker que ejecuta UN intento de reserva en su propio hilo."""
             try:
+                command = build_create_appointment_command(user, {'customer': user,'professional': professional, 'service': service, 'start_at': date})
                 barrier.wait()    #sincronizar
-                AppointmentService.create_appointment(user, data = {
-                    "professional": professional,
-                    "service": service,
-                    "appointment_date": date
-                    }    
-                )
+                AppointmentService.create_appointment(cmd = command)
                 return "ok"                                 
             except IntegrityError:
                 return "conflict"                          
@@ -132,7 +129,7 @@ class TestAppointmentCreateView:
         persisted = Appointment.objects.filter(
             professional = professional,
             service = service,
-            appointment_date = date
+            start_at = date
         ).count()
         assert persisted == 1, (
             f"Debe existir exactamente UNA cita en BD, encontradas: {persisted}"
@@ -154,7 +151,7 @@ class TestAppointmentListView:
         
         assert response.status_code == 200
         assert len(response.data) == 2
-        assert parse_datetime(response.data[0]['appointment_date']) == appointment0.appointment_date
+        assert parse_datetime(response.data[0]['start_at']) == appointment0.start_at
         
     
     def test_professional_cannot_access(self, professional_client):
@@ -186,7 +183,7 @@ class TestAppointmentRetrieveView:
         assert response.status_code == 200
         assert response.data['professional_name'] == self.appointment.professional.username
         assert response.data['customer_name'] == self.appointment.customer.username
-        assert parse_datetime(response.data['appointment_date']) ==  self.appointment.appointment_date
+        assert parse_datetime(response.data['start_at']) ==  self.appointment.start_at
     
     def test_professional_owner_can_access(self, user_client_maker):
         profesional_client = user_client_maker(self.appointment.professional)
@@ -195,7 +192,7 @@ class TestAppointmentRetrieveView:
         assert response.status_code == 200
         assert response.data['professional_name'] == self.appointment.professional.username
         assert response.data['customer_name'] == self.appointment.customer.username
-        assert parse_datetime(response.data['appointment_date']) ==  self.appointment.appointment_date
+        assert parse_datetime(response.data['start_at']) ==  self.appointment.start_at
     
     def test_customer_owner_can_access(self, user_client_maker):
         customer_client = user_client_maker(self.appointment.customer)
@@ -204,7 +201,7 @@ class TestAppointmentRetrieveView:
         assert response.status_code == 200
         assert response.data['professional_name'] == self.appointment.professional.username
         assert response.data['customer_name'] == self.appointment.customer.username
-        assert parse_datetime(response.data['appointment_date']) ==  self.appointment.appointment_date
+        assert parse_datetime(response.data['start_at']) ==  self.appointment.start_at
     
     def test_another_professional_cannot_access(self, user_client_maker):
         another_professional_client = user_client_maker(ProfessionalFactory())
@@ -230,28 +227,28 @@ class TestAppointmentUpdateView:
     @pytest.fixture(autouse= True)
     def setup(self, appointment):
         self.appointment = appointment
-        self.correct_appointment_date = timezone.now() + timedelta(days = 2)
+        self.correct_start_at = timezone.now() + timedelta(days = 2)
         self.url = reverse('appointment_update', args = [appointment.id])
     
     def test_admin_can_access(self, admin_client):        
-        response = admin_client.patch(self.url, data = {"appointment_date":self.correct_appointment_date})   
+        response = admin_client.patch(self.url, data = {"start_at":self.correct_start_at})   
         self.appointment.refresh_from_db()
         assert response.status_code == 200
-        assert self.appointment.appointment_date == self.correct_appointment_date
+        assert self.appointment.start_at == self.correct_start_at
     
     def test_professional_owner_can_access(self, user_client_maker):
         profesional_client = user_client_maker(self.appointment.professional)
-        response = profesional_client.patch(self.url, data = {"appointment_date":self.correct_appointment_date})
+        response = profesional_client.patch(self.url, data = {"start_at":self.correct_start_at})
         self.appointment.refresh_from_db()
         assert response.status_code == 200
-        assert self.appointment.appointment_date == self.correct_appointment_date
+        assert self.appointment.start_at == self.correct_start_at
     
     def test_customer_owner_can_access(self, user_client_maker):
         customer_client = user_client_maker(self.appointment.customer)
-        response = customer_client.patch(self.url, data = {"appointment_date":self.correct_appointment_date})
+        response = customer_client.patch(self.url, data = {"start_at":self.correct_start_at})
         self.appointment.refresh_from_db()
         assert response.status_code == 200
-        assert self.appointment.appointment_date == self.correct_appointment_date
+        assert self.appointment.start_at == self.correct_start_at
             
     def test_another_professional_cannot_access(self, user_client_maker):
         another_professional_client = user_client_maker(ProfessionalFactory())

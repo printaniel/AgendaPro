@@ -89,12 +89,12 @@ class BaseAppointmentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Appointment
-        fields = ['id','customer_name','customer','professional_name','professional','service', 'appointment_date','status']
+        fields = ['id','customer_name','customer','professional_name','professional','service', 'start_at','status']
     
-    def validate_appointment_date(self, appointment_date):
-        if appointment_date < timezone.now():
+    def validate_start_at(self, start_at):
+        if start_at < timezone.now():
             raise serializers.ValidationError('The appointment date must be in the future')
-        return appointment_date
+        return start_at 
     
 class CustomerAppointmentSerializer(BaseAppointmentSerializer):
     professional = serializers.PrimaryKeyRelatedField(queryset = User.objects.filter(role = 'professional'), write_only = True, required = True)
@@ -110,17 +110,17 @@ class ReadAppointmentSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Appointment
-        fields = ['customer_name', 'professional_name', 'service_name', 'appointment_date', 'status']
+        fields = ['customer_name', 'professional_name', 'service_name', 'start_at', 'status']
 class AppointmentUpdateSerializer(serializers.ModelSerializer):
 
     class Meta: 
         model = Appointment
-        fields = ["appointment_date"]
+        fields = ["start_at"]
 
-    def validate_appointment_date(self, appointment_date):
-        if appointment_date < timezone.now():
+    def validate_start_at(self, start_at):
+        if start_at < timezone.now():
             raise serializers.ValidationError('The appointment date must be in the future')
-        return appointment_date       
+        return start_at       
 
 
     

@@ -6,24 +6,26 @@ from management_system.domain.exceptions import (
     AppointmentConflict,
     InvalidRole
     )
-from datetime import datetime, timedelta
+from management_system.domain.commands import CreateAppointmentCommand
+from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
+from django.db import transaction
 
 LATE_CANCELLED_TIME = timedelta(days = 2)
 
 class AppointmentService:
     
     @staticmethod
-    def create_appointment(user: User, data: dict) -> Appointment :
-        professional, customer, service, appointment_date  = AppointmentService._resolve_all_for_create(user, data)
-        AppointmentService.ensure_professional_offers_service(service = service,professional = professional)  
-        return Appointment.objects.create(professional = professional, customer = customer, appointment_date = appointment_date, service = service)
+    @transaction.atomic
+    def create_appointment(cmd: CreateAppointmentCommand ) -> Appointment :
+        AppointmentService.ensure_professional_offers_service(service = cmd.service,professional = cmd.professional)  
+        return Appointment.objects.create(professional = cmd.professional, customer = cmd.customer, start_at = cmd.start_at, service = cmd.service)
     
     @staticmethod 
     def edit_appointment(appointment: Appointment, data: dict, user: User):
         AppointmentService._validate_customer_professional_role(user)
-        appointment.appointment_date = data.get("appointment_date") if 'appointment_date' in data else appointment.appointment_date
+        appointment.start_at = data.get("start_at") if 'start_at' in data else appointment.start_at
         AppointmentService._validate_unique_appointment(appointment)
         appointment.save()
 
@@ -31,7 +33,7 @@ class AppointmentService:
     @transaction.atomic
     def cancel_appointment(appointment: Appointment, now = None):     
         now = now or timezone.now()
-        late_cancelled = appointment.appointment_date - now < LATE_CANCELLED_TIME
+        late_cancelled = appointment.start_at - now < LATE_CANCELLED_TIME
         if late_cancelled: 
             appointment.status = appointment.Status.LATE_CANCELLED
         else:
@@ -45,23 +47,6 @@ class AppointmentService:
         if not appointment:
             raise EntityNotFound('not cancelled appointment', appointment_id)
         return appointment
-        
-    @staticmethod
-    def _resolve_all_for_update(user: User, data: dict, appointment: Appointment) -> tuple[User, User, Service, datetime]:
-        
-        appointment_date = data.get('appointment_date',appointment.appointment_date)
-        service = data.get('service', appointment.service)
-        
-        if 'professional' in data and data.get('professional') is not None:
-            professional = data.get('professional')
-        else:
-            professional = appointment.professional
-            
-        if 'customer' in data and data.get('customer') is not None:
-            customer = data.get('customer')
-        else: 
-            customer = appointment.customer
-        return (professional, customer, service, appointment_date)
     
     def _validate_customer_professional_role(user: User):
         if not user or user.role not in ['professional', 'customer']:
@@ -71,7 +56,7 @@ class AppointmentService:
         appointments = Appointment.objects.filter(
             professional = appointment.professional, 
             service = appointment.service, 
-            appointment_date = appointment.appointment_date,
+            start_at = appointment.start_at,
             cancelled_at = None).exclude(id = appointment.id)
         if appointments.exists():
             raise AppointmentConflict
@@ -84,5 +69,5 @@ class AppointmentService:
         service = data.get('service')
         professional = user if user.role == 'professional' else data.get('professional')
         customer = user if user.role == 'customer' else data.get('customer')
-        appointment_date = data.get('appointment_date')
-        return (professional, customer, service, appointment_date)
+        start_at = data.get('start_at')
+        return (professional, customer, service, start_at)
