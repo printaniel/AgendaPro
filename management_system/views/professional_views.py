@@ -6,7 +6,6 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from management_system.models import User
 from management_system.serializers import UserSerializer, PublicProfessionalSerializer
 from management_system.permissions import IsProfessionalOrAdmin, IsOwnerOrAdmin
-from management_system.services.professional_services import ProfessionalServices
 from management_system.services.service_exceptions import EntityNotFound
 
 class ProfessionalCreateView(APIView):
