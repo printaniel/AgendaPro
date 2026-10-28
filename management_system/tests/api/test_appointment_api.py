@@ -4,11 +4,12 @@ from datetime import timedelta, datetime
 from management_system.models import Appointment
 from management_system.tests.factories import ProfessionalFactory, CustomerFactory, AppointmentFactory
 from management_system.api.command_builders import build_create_appointment_command
+from management_system.services.appointments_services import AppointmentService
+from management_system.domain.exceptions import AppointmentConflict
 from django.utils import timezone
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from django.db import OperationalError, connection, IntegrityError
-from management_system.services.appointments_services import AppointmentService
 from django.utils.dateparse import parse_datetime
 
 
@@ -21,7 +22,10 @@ class TestAppointmentCreateView:
             "professional": professional.id,
             "customer": customer.id,
             "service": service.id,
-            "start_at":datetime.now() + timedelta(days = 1)
+            "start_at":datetime.now() + timedelta(days = 1),
+            "end_at": datetime.now() + timedelta(days = 1) + timedelta(hours = 1),
+            "duration": timedelta(hours = 1),
+            "price": 1
             }
         self.url = reverse('appointment_create')
     
@@ -68,13 +72,20 @@ class TestAppointmentCreateView:
 
     def test_professional_already_have_this_date_ocupated(self,appointment_maker, professional, customer, service, customer_client ):
         tomorrow_date = timezone.now() + timedelta(days = 1)
-        appointment = appointment_maker(professional, customer, service, start_at = tomorrow_date)
+        appointment = appointment_maker(
+            professional,
+            customer,
+            service,
+            start_at = tomorrow_date, 
+            end_at = tomorrow_date + timedelta(hours = 1),
+            price = 1,
+            duration = timedelta(hours = 1))
         appointment.save()
         self.correct_data['start_at'] = tomorrow_date
         
         response = customer_client.post(self.url, data = self.correct_data)
         
-        assert response.status_code == 400
+        assert response.status_code == 409
     
     def test_professional_doesnt_have_service(self, customer_client):
         another_professional = ProfessionalFactory()
@@ -84,56 +95,79 @@ class TestAppointmentCreateView:
         assert response.status_code == 400
         assert response.data['error']['code'] == 'service_not_offered'
    
-    @pytest.mark.concurrency
-    @pytest.mark.django_db(transaction=True)
-    def test_two_simultaneous_bookings_only_one_wins(self,
-        service, professional, professionalservice, 
-    ):
-        customer = CustomerFactory()
-        another_customer = CustomerFactory()
-        """
-        Dos clientes intentan reservar el mismo slot exactamente al mismo tiempo.
-        Debe ganar uno y solo uno.
-        """
-        N = 2
-        barrier = threading.Barrier(2, timeout=30)
-        date = timezone.now() + timedelta(days = 1)
-        def book(user):
-            """Worker que ejecuta UN intento de reserva en su propio hilo."""
-            try:
-                command = build_create_appointment_command(user, {'customer': user,'professional': professional, 'service': service, 'start_at': date})
-                barrier.wait()    #sincronizar
-                AppointmentService.create_appointment(cmd = command)
-                return "ok"                                 
-            except IntegrityError:
-                return "conflict"                          
-            except OperationalError as exc:
-                if "locked" in str(exc).lower():
-                    return "locked"
-                raise                                           
-            finally:
-                connection.close() 
 
-        # Ejecutar los dos intentos concurrentemente
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            results = list(pool.map(book, [customer, another_customer]))
+@pytest.mark.concurrency
+@pytest.mark.django_db(transaction=True)
+def test_two_simultaneous_bookings_only_one_wins(
+    service, professional, professionalservice,
+):
+    """
+    Dos clientes intentan reservar el mismo slot exactamente a la vez.
+    Debe ganar uno y solo uno.
 
-        assert results.count("ok") == 1, (
-            f"Debe ganar exactamente uno, resultados obtenidos: {results}"
-        )
-        assert results.count("conflict") + results.count("locked") == 1, (
-            f"Debe fallar exactamente uno, resultados obtenidos: {results}"
-        )
+    En SQLite no existe ExclusionConstraint, así que el conflicto lo
+    detecta el servicio (AppointmentConflict) tras haber tomado el
+    write lock con un UPDATE. Nunca es un IntegrityError.
+    """
+    customer_a = CustomerFactory()
+    customer_b = CustomerFactory()
 
-        # aserción sobre persistencia 
-        persisted = Appointment.objects.filter(
-            professional = professional,
-            service = service,
-            start_at = date
-        ).count()
-        assert persisted == 1, (
-            f"Debe existir exactamente UNA cita en BD, encontradas: {persisted}"
-        )
+    barrier = threading.Barrier(2, timeout=30)
+    start = timezone.now() + timedelta(days=1)
+
+    def book(customer):
+        """Worker: un intento de reserva en su propio hilo."""
+        try:
+            cmd = build_create_appointment_command(
+                customer, 
+                validated_data = {
+                "customer":customer,
+                "professional":professional,
+                "service":service,
+                "start_at":start
+                }
+            )
+            barrier.wait() 
+            AppointmentService.create_appointment(cmd=cmd)
+            return "ok"
+        except AppointmentConflict:
+            return "conflict" 
+        except OperationalError as exc:
+            if "locked" in str(exc).lower():
+                return "locked"     
+            raise
+        except IntegrityError:
+            raise
+        finally:
+            connection.close() 
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(book, [customer_a, customer_b]))
+
+    # ── Aserciones de la carrera ─────────────────────────────────────
+    assert results.count("ok") == 1, (
+        f"Debe ganar exactamente uno. Resultados: {results}"
+    )
+    assert results.count("conflict") + results.count("locked") == 1, (
+        f"Debe perder exactamente uno. Resultados: {results}"
+    )
+
+    # ── Aserción de persistencia ─────────────────────────────────────
+    persisted = Appointment.objects.filter(
+        professional=professional,
+        status=Appointment.Status.CONFIRMED,
+    )
+    assert persisted.count() == 1, (
+        f"Debe existir exactamente UNA cita confirmada. "
+        f"Encontradas: {persisted.count()}"
+    )
+
+    # ── Aserción del snapshot (camino ganador) ───────────────────────
+    winner = persisted.get()
+    assert winner.start_at == start
+    assert winner.duration == professionalservice.duration
+    assert winner.price == professionalservice.price
+    assert winner.end_at == start + professionalservice.duration
 
 @pytest.mark.django_db       
 class TestAppointmentListView:
@@ -227,7 +261,7 @@ class TestAppointmentUpdateView:
     @pytest.fixture(autouse= True)
     def setup(self, appointment):
         self.appointment = appointment
-        self.correct_start_at = timezone.now() + timedelta(days = 2)
+        self.correct_start_at = timezone.now() + timedelta(hours = 1)
         self.url = reverse('appointment_update', args = [appointment.id])
     
     def test_admin_can_access(self, admin_client):        

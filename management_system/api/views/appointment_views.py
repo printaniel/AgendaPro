@@ -62,9 +62,9 @@ class AppointmentUpdateView(APIView):
         
         self.check_object_permissions(request, appointment)
         serializer = AppointmentUpdateSerializer(instance = appointment, data = request.data, partial = True)
-        
         serializer.is_valid(raise_exception = True)
-        AppointmentService.edit_appointment(appointment, serializer.validated_data, request.user)
+
+        AppointmentService.edit_appointment(appointment, serializer.validated_data.get('start_at'), request.user)
         read_serializer_result = ReadAppointmentSerializer(instance = appointment)    
         return Response(read_serializer_result.data,status = status.HTTP_200_OK)
 

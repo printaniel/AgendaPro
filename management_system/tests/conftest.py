@@ -92,12 +92,15 @@ def professionalservice_maker():
 
 @pytest.fixture
 def appointment_maker():
-    def _maker(professional, customer, service, start_at):
+    def _maker(professional, customer, service, start_at, price, duration, end_at):
         return Appointment.objects.create(
             professional = professional,
             customer = customer,
             service = service,
-            start_at = start_at
+            start_at = start_at,
+            price = price,
+            duration = duration,
+            end_at = end_at
         )
     return _maker
 

@@ -47,4 +47,8 @@ class AppointmentFactory(DjangoModelFactory):
     professional = SubFactory(ProfessionalFactory)
     customer = SubFactory(CustomerFactory)
     service = SubFactory(ServiceFactory)
+    price = 1
+    duration = timedelta(hours = 1)
     start_at = timezone.now() + timedelta(days = 1)
+    end_at = timezone.now() + timedelta(days = 1) + timedelta(hours = 1)
+    

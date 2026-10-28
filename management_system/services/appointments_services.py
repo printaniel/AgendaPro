@@ -1,5 +1,5 @@
 from management_system.models import Appointment
-from management_system.models import Service, User
+from management_system.models import Service, User, ProfessionalService, BookingLock
 from management_system.domain.exceptions import (
     ProfessionalDoesNotOfferService,
     EntityNotFound,
@@ -7,28 +7,65 @@ from management_system.domain.exceptions import (
     InvalidRole
     )
 from management_system.domain.commands import CreateAppointmentCommand
-from datetime import timedelta
+from datetime import timedelta, datetime
 from django.db import transaction
 from django.utils import timezone
 from django.db import transaction
+
 
 LATE_CANCELLED_TIME = timedelta(days = 2)
 
 class AppointmentService:
     
     @staticmethod
-    @transaction.atomic
-    def create_appointment(cmd: CreateAppointmentCommand ) -> Appointment :
-        AppointmentService.ensure_professional_offers_service(service = cmd.service,professional = cmd.professional)  
-        return Appointment.objects.create(professional = cmd.professional, customer = cmd.customer, start_at = cmd.start_at, service = cmd.service)
+    def create_appointment(cmd: CreateAppointmentCommand):
+        AppointmentService._ensure_professional_offers_service(service = cmd.service,professional = cmd.professional)  
+        professional_service = ProfessionalService.objects.get(
+            professional=cmd.professional, service=cmd.service
+        )
+        end_at = cmd.start_at + professional_service.duration
+
+        with transaction.atomic():
+            """forzar el lock de escritura 
+            Un UPDATE real (aunque sea trivial) obliga a SQLite a
+            tomar el write lock. Sin esto, el SELECT posterior
+            podría leer un estado que otro hilo va a modificar
+            antes de nuestro INSERT."""
+            BookingLock.objects.filter(professional = cmd.professional).update(
+                last_booking_lock_at=timezone.now()
+            )
+
+            if Appointment.objects.filter(
+                professional=cmd.professional,
+                status=Appointment.Status.CONFIRMED,
+                start_at__lt=end_at,
+                end_at__gt=cmd.start_at,
+            ).exists():
+                raise AppointmentConflict()
+
+            return Appointment.objects.create(
+                customer=cmd.customer,
+                professional=cmd.professional,
+                service=cmd.service,
+                start_at=cmd.start_at,
+                end_at=end_at,
+                duration=professional_service.duration,
+                price=professional_service.price,
+                status=Appointment.Status.CONFIRMED,
+            )
+    
     
     @staticmethod 
-    def edit_appointment(appointment: Appointment, data: dict, user: User):
+    @transaction.atomic
+    def edit_appointment(appointment: Appointment, new_start_at: datetime, user: User):
         AppointmentService._validate_customer_professional_role(user)
-        appointment.start_at = data.get("start_at") if 'start_at' in data else appointment.start_at
-        AppointmentService._validate_unique_appointment(appointment)
+        if new_start_at:
+            appointment.start_at = new_start_at
+        AppointmentService._validate_recerved_date(appointment)
         appointment.save()
 
+
+    
     @staticmethod
     @transaction.atomic
     def cancel_appointment(appointment: Appointment, now = None):     
@@ -52,22 +89,15 @@ class AppointmentService:
         if not user or user.role not in ['professional', 'customer']:
             raise InvalidRole('create appointment')
          
-    def _validate_unique_appointment(appointment: Appointment):
-        appointments = Appointment.objects.filter(
-            professional = appointment.professional, 
-            service = appointment.service, 
-            start_at = appointment.start_at,
-            cancelled_at = None).exclude(id = appointment.id)
-        if appointments.exists():
-            raise AppointmentConflict
-
-    def ensure_professional_offers_service(service:Service, professional: User):
+    def _ensure_professional_offers_service(service:Service, professional: User):
         if not professional.professional_services.filter(service = service).exists():
             raise ProfessionalDoesNotOfferService
-    
-    def _resolve_all_for_create(user: User, data: dict):       
-        service = data.get('service')
-        professional = user if user.role == 'professional' else data.get('professional')
-        customer = user if user.role == 'customer' else data.get('customer')
-        start_at = data.get('start_at')
-        return (professional, customer, service, start_at)
+        
+    def _validate_recerved_date(appointment: Appointment):
+        if Appointment.objects.filter(
+            professional=appointment.professional,
+            status=Appointment.Status.CONFIRMED,
+            start_at__lt=appointment.end_at,
+            end_at__gt=appointment.start_at,
+            ).exclude(id = appointment.id).exists():
+                raise AppointmentConflict()

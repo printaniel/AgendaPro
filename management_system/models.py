@@ -78,21 +78,37 @@ class Appointment(models.Model):
     professional = models.ForeignKey(User, on_delete = models.PROTECT, related_name = 'appointments_as_professional')
     service = models.ForeignKey(Service, on_delete = models.PROTECT)
     start_at = models.DateTimeField()
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.CONFIRMED)
-    create_at = models.DateTimeField(auto_now_add = True)
-    cancelled_at = models.DateField(null = True, blank = True)
     
+    end_at = models.DateTimeField()
+    duration = models.DurationField()
+    price = models.DecimalField(max_digits = 10, decimal_places = 2)
+    cancelled_at = models.DateField(null = True, blank = True) 
+    create_at = models.DateTimeField(auto_now_add = True)
+    
+    
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.CONFIRMED)
+   
     class Meta:
         constraints = [
-            models.UniqueConstraint(
-            fields = ['start_at','professional'],
-            condition = models.Q(status = "confirmed"),
-            name = 'unique_appointment_slot'
-            ) ]
+            models.CheckConstraint(
+                condition=models.Q(end_at__gt=models.F("start_at")),
+                name="appointment_end_after_start",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["professional", "status", "start_at", "end_at"]),
+        ]
         
     #TODO
     def transation_to(self, new_status):
         pass
         
     def __str__(self):
-        return f"Appointment: {self.customer.username} - {self.professional.username} - {self.service.service_name} - {self.appointment_date}"
+        return f"Appointment: {self.customer.username} - {self.professional.username} - {self.service.service_name} - {self.start_at}"
+
+
+class BookingLock(models.Model):
+    professional = models.OneToOneField(
+        User, on_delete=models.CASCADE, primary_key=True,
+    )
+    last_booking_lock_at = models.DateTimeField()
