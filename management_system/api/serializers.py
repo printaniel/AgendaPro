@@ -3,33 +3,51 @@ from rest_framework.validators import UniqueTogetherValidator
 from management_system.models import User, Service, ProfessionalService, Appointment, User
 from django.utils import timezone
 
-class UserSerializer(serializers.ModelSerializer):
+class ReadUserSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField()
+    id = serializers.IntegerField()
+    class Meta:
+        model = User
+        fields = ['id','username', 'email']
+    
+class UserRegisterSerilizer(serializers.ModelSerializer):
     
     password = serializers.CharField(write_only = True)
     email = serializers.EmailField(required = True)
-    id = serializers.IntegerField(read_only = True)
     
     class Meta:
         model = User
         fields = ['id','username', 'password', 'email']
+        read_only_fields = ['id']
+        
+    def validate(self, attrs):
+        candidate = User(username = attrs.get('username',''), email = attrs.get('email',''))
+        
+        try:
+            password_validation.validate_password(attrs['password'], user = candidate)
+        except DjangoValidationError as e:
+            raise serializers.ValidationError({"password":list(e.messages)})
+        return attrs    
         
     def create(self, validated_data):       
         password = validated_data.pop("password")
         user = User.objects.create_user(password = password, **validated_data)
         return user
-
-    def update(self, instance: User, validated_data):
         
-        if 'password' in validated_data:
-            password = validated_data.pop('password')
-            instance.set_password(password)
-
+class UserUpdateSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField()
+      
+    class Meta:
+        model = User
+        fields = ['id','username','email']
+        read_only_fields = ['id']
+        
+    def update(self, instance: User, validated_data):       
         if 'username' in validated_data:
             instance.username = validated_data.pop('username')
-
+    
         if 'email' in validated_data:
             instance.email = validated_data.pop('email')
-
         instance.save()
 
         return instance

@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.generics import ListAPIView, RetrieveAPIView, UpdateAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
-from management_system.api.serializers import UserSerializer
+from management_system.api.serializers import UserRegisterSerilizer, ReadUserSerializer, UserUpdateSerializer
 from management_system.models import User
 from management_system.api.permissions import IsCustomerOrAdmin, IsOwnerOrAdmin
 from management_system.domain.exceptions import EntityNotFound
@@ -15,7 +15,7 @@ class CustomerCreateView(APIView):
 
     def post(self, request):
 
-        serializer = UserSerializer(data = request.data)
+        serializer = UserRegisterSerilizer(data = request.data)
 
         if serializer.is_valid():
             serializer.save(role = 'customer')
@@ -25,17 +25,17 @@ class CustomerCreateView(APIView):
 class CustomerListView(ListAPIView):
     permission_classes = [IsAuthenticated, IsAdminUser]
     queryset = User.objects.filter(role = 'customer')
-    serializer_class = UserSerializer
+    serializer_class = ReadUserSerializer
 
 class CustomerRetrieveView(RetrieveAPIView):
     permission_classes = [IsAuthenticated, IsCustomerOrAdmin, IsOwnerOrAdmin]
     queryset = User.objects.filter(role = 'customer')
-    serializer_class = UserSerializer
+    serializer_class = ReadUserSerializer
 
 class CustomerUpdateView(UpdateAPIView):
     permission_classes = [IsAuthenticated, IsCustomerOrAdmin, IsOwnerOrAdmin]
     queryset = User.objects.filter(role = 'customer')
-    serializer_class = UserSerializer
+    serializer_class = UserUpdateSerializer
 
 class CustomerDestroyView(APIView):
     permission_classes = [IsAuthenticated, IsCustomerOrAdmin, IsOwnerOrAdmin]

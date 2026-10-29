@@ -5,7 +5,7 @@ from django.urls import reverse
 
 CORRECT_DATA = {
     "username": "Aniel",
-    "password": "hesoyam",
+    "password": "hesoyamgewsgfafas",
     "email":"anielvarela64@gmail.com"
     
 }
@@ -112,27 +112,21 @@ class TestCustomerUpdateView:
     def setup(self, customer):
         self.customer = customer
         self.new_username = "Raul"
-        self.new_password = "croquetas"
         self.url = reverse('customer_update', args = [customer.id])
     
     def test_owner_access(self, customer_client):     
-        response = customer_client.patch(self.url, data = {"username": self.new_username, "password": self.new_password})
+        response = customer_client.patch(self.url, data = {"username": self.new_username})
         
         self.customer.refresh_from_db()
         assert response.status_code == 200
         assert self.customer.username == self.new_username
-        assert self.customer.check_password(self.new_password)
-        assert self.customer.password != self.new_password
     
-
     def test_admin_acess(self, admin_client):
-        response = admin_client.patch(self.url, data = {"username": self.new_username, "password": self.new_password})
+        response = admin_client.patch(self.url, data = {"username": self.new_username})
                 
         self.customer.refresh_from_db()
         assert response.status_code == 200
         assert self.customer.username == self.new_username
-        assert self.customer.check_password(self.new_password)
-        assert self.customer.password != self.new_password
     
     def test_another_customer_cannot_access(self, user_client_maker):   
         another_customer_client = user_client_maker(CustomerFactory())
@@ -156,9 +150,8 @@ class TestCustomerUpdateView:
         assert response.status_code == 404
      
     @pytest.mark.parametrize("payload", [
-        ({"username": " ", "password": "hesoyam2", "email": "anielvarela64@gmail.com"}), # username vacio
-        ({"username": "Aniel", "password": "", "email": "anielvarela64@gmail.com"}), # password vacia 
-        ({"username": "Aniel", "password": "hesoyam2", "email": "anielgmail.com"}), # email sin @ 
+        ({"username": " ", "email": "anielvarela64@gmail.com"}), # username vacio
+        ({"username": "Aniel", "email": "anielgmail.com"}), # email sin @ 
         ])   
     def test_update_with_incorrect_data(self,payload ,admin_client):
         response = admin_client.patch(self.url, data = payload )

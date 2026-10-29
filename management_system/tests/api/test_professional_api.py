@@ -4,7 +4,7 @@ from management_system.tests.factories import ProfessionalFactory
 
 CORRECT_DATA = {
     "username": "Aniel",
-    "password": "hesoyam",
+    "password": "hesoyam2acasfefdvaSaAAS",
     "email":"anielvarela64@gmail.com"
     
 }
@@ -16,7 +16,7 @@ class TestProfessionalCreateView:
         
         url = reverse('professional_create')
         response = api_client.post(url, data = CORRECT_DATA)
-        
+        print(response)
         assert response.status_code == 201
         assert 'username' in response.data
         assert 'email' in response.data
@@ -26,6 +26,8 @@ class TestProfessionalCreateView:
     @pytest.mark.parametrize("payload", [
         ({"username": " ", "password": "hesoyam2", "email": "anielvarela64@gmail.com"}), # username vacio
         ({"username": "Aniel", "password": "", "email": "anielvarela64@gmail.com"}), # password vacia 
+        ({"username": "Aniel", "password": "123", "email": "anielvarela64@gmail.com"}), # password numeric simple
+        ({"username": "Aniel", "password": "aniel1235", "email": "anielvarela64@gmail.com"}), # password parecida al username
         ({"username": "Aniel", "password": "hesoyam2", "email": "anielgmail.com"}), # email sin @ 
     ])
     def test_create_with_incorrect_data(self, payload, api_client):
@@ -84,34 +86,33 @@ class TestProfessionalUpdateView:
     @pytest.fixture(autouse = True)
     def setup(self, db, professional):
         self.new_username = 'Raul'
-        self.new_password = 'croquetas'
         self.professional = professional
+        self.new_email = "anielvarela@gmail.com"
         self.url = reverse('professional_update', args = [professional.id])
     
     def test_owner_can_update(self, professional, professional_client):
         
-        response = professional_client.patch(self.url, data = {"username": self.new_username, "password": self.new_password })       
+        response = professional_client.patch(self.url, data = {"username": self.new_username, 'email': self.new_email})       
         professional.refresh_from_db()
         
         assert response.status_code == 200
         assert professional.username == self.new_username
-        assert professional.check_password(self.new_password)
+        
     
     def test_admin_can_update(self, admin_client, professional):
         
-        response = admin_client.patch(self.url, data = {"username": self.new_username, "password": self.new_password })       
+        response = admin_client.patch(self.url, data = {"username": self.new_username})       
         professional.refresh_from_db()
                 
         assert response.status_code == 200
         assert professional.username == self.new_username
-        assert professional.check_password(self.new_password)
     
     def test_customer_cannot_udpate(self, professional, customer_client):
         
         old_username = professional.username
         old_password = professional.raw_password
                 
-        response = customer_client.patch(self.url, data = {"username": self.new_username, "password": self.new_password })              
+        response = customer_client.patch(self.url, data = {"username": self.new_username})              
         professional.refresh_from_db()
         
         assert response.status_code == 403
@@ -125,7 +126,7 @@ class TestProfessionalUpdateView:
         old_password = professional_to_update.raw_password
         
         url = reverse('professional_update', args = [professional_to_update.id])
-        response = professional_client.patch(url, data = {"username": self.new_username, "password": self.new_password })
+        response = professional_client.patch(url, data = {"username": self.new_username})
                   
         professional_to_update.refresh_from_db()
           
@@ -135,7 +136,6 @@ class TestProfessionalUpdateView:
         
     @pytest.mark.parametrize("payload", [
             ({"username": " ", "password": "hesoyam2", "email": "anielvarela64@gmail.com"}), # username vacio
-            ({"username": "Aniel", "password": "", "email": "anielvarela64@gmail.com"}), # password vacia 
             ({"username": "Aniel", "password": "hesoyam2", "email": "anielgmail.com"}), # email sin @ 
         ])
     def test_update_with_incorrect_data(self, payload, professional_client):
@@ -143,7 +143,7 @@ class TestProfessionalUpdateView:
         assert response.status_code == 400
         
     def test_annonymus_cannot_update(self, api_client):
-        response = api_client.patch(self.url, data = {"username": self.new_username, "password": self.new_password})
+        response = api_client.patch(self.url, data = {"username": self.new_username})
         
         assert response.status_code == 401
    
