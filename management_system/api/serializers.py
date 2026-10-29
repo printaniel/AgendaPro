@@ -1,7 +1,8 @@
 from rest_framework import serializers
-from rest_framework.validators import UniqueTogetherValidator
 from management_system.models import User, Service, ProfessionalService, Appointment, User
 from django.utils import timezone
+from django.contrib.auth import password_validation
+from django.core.exceptions import ValidationError as DjangoValidationError
 
 class ReadUserSerializer(serializers.ModelSerializer):
     email = serializers.EmailField()
@@ -49,20 +50,54 @@ class UserUpdateSerializer(serializers.ModelSerializer):
         if 'email' in validated_data:
             instance.email = validated_data.pop('email')
         instance.save()
-
+    
         return instance
     
+    
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only = True)
+    new_password = serializers.CharField(write_only = True)
+    
+    def validate_current_password(self, current_password):
+        user = self.context['request'].user
+        if not user.check_password(current_password):
+            raise serializers.ValidationError("Current password is incorrect")
+        return current_password
+    
+    def validate_new_password(self, new_password):
+        user = self.context['request'].user
+        try:
+            password_validation.validate_password(new_password, user = user)
+        except DjangoValidationError as e:
+                raise serializers.ValidationError({"password":list(e.messages)})
+        return new_password
+        
+    
+    
+    
+      
 class PublicProfessionalSerializer(serializers.ModelSerializer):    
     services = serializers.StringRelatedField(many = True)
     class Meta:
         model = User
         fields = ['username','services']
         
-class PrivateProfessionalSerializer(UserSerializer):   
-    services = serializers.StringRelatedField(many = True)    
+class PrivateProfessionalSerializer(serializers.ModelSerializer):   
+    services = serializers.StringRelatedField(many = True)
+    email = serializers.EmailField()
+    id = serializers.IntegerField() 
     class Meta:
         model = User
-        fields = ['id','username', 'password', 'email', 'services']
+        fields = ['id','username', 'email', 'services']
+        
+class CustomerSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField()
+    id = serializers.IntegerField()
+    class Meta:
+        model = User
+        fields = ['id','username', 'email']
+
+        
 
 class ServiceSerializer(serializers.ModelSerializer):
 

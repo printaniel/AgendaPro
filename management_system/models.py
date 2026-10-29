@@ -15,6 +15,9 @@ class UserQuerySet(models.QuerySet):
     
     def active_professionals(self):
         return self.filter(role = 'professional', is_active = True)
+    
+    def get_active_user(self, pk: int):
+        return self.get(is_active = True, id = pk)
 
 class UserManager(DjangoUserManager.from_queryset(UserQuerySet)):
     pass

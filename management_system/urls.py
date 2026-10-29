@@ -13,6 +13,7 @@ urlpatterns = [
     # User
     path('user/list/', user_views.UserListView.as_view(), name = 'user_list'),
     path('user/role-list/', user_views.RoleSeparetedUserListView.as_view(), name = 'user_role_list'),
+    path('user/change-password/',user_views.ChangePasswordView.as_view(), name = 'change_password'),
     # Professional
     path('user/professional-create/', professional_views.ProfessionalCreateView.as_view(), name = 'professional_create'),
     path('user/professional-list/', professional_views.ProfessionalListView.as_view(), name = 'professional_list'),
