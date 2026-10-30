@@ -71,7 +71,7 @@ def service():
 @pytest.fixture
 def professionalservice(professional, service):
     default_price = 1
-    default_duration = timedelta(minutes=1)
+    default_duration = timedelta(hours=1)
     return ProfessionalService.objects.create(
         professional = professional,
         service = service,

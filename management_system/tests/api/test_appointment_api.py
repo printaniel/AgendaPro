@@ -1,8 +1,8 @@
 import pytest
 from django.urls import reverse
 from datetime import timedelta, datetime
-from management_system.models import Appointment
-from management_system.tests.factories import ProfessionalFactory, CustomerFactory, AppointmentFactory
+from management_system.models import Appointment, ProfessionalService
+from management_system.tests.factories import ProfessionalFactory, CustomerFactory, AppointmentFactory, ServiceFactory
 from management_system.api.command_builders import build_create_appointment_command
 from management_system.services.appointments_services import AppointmentService
 from management_system.domain.exceptions import AppointmentConflict
@@ -22,10 +22,7 @@ class TestAppointmentCreateView:
             "professional": professional.id,
             "customer": customer.id,
             "service": service.id,
-            "start_at":datetime.now() + timedelta(days = 1),
-            "end_at": datetime.now() + timedelta(days = 1) + timedelta(hours = 1),
-            "duration": timedelta(hours = 1),
-            "price": 1
+            "start_at":datetime.now() + timedelta(days = 1)
             }
         self.url = reverse('appointment_create')
     
@@ -96,78 +93,154 @@ class TestAppointmentCreateView:
         assert response.data['error']['code'] == 'service_not_offered'
    
 
-@pytest.mark.concurrency
-@pytest.mark.django_db(transaction=True)
-def test_two_simultaneous_bookings_only_one_wins(
-    service, professional, professionalservice,
-):
-    """
-    Dos clientes intentan reservar el mismo slot exactamente a la vez.
-    Debe ganar uno y solo uno.
+    @pytest.mark.concurrency
+    @pytest.mark.django_db(transaction=True)
+    def test_two_simultaneous_bookings_only_one_wins(self,
+        service, professional, professionalservice,
+    ):
+        """
+        Dos clientes intentan reservar el mismo slot exactamente a la vez.
+        Debe ganar uno y solo uno.
 
-    En SQLite no existe ExclusionConstraint, así que el conflicto lo
-    detecta el servicio (AppointmentConflict) tras haber tomado el
-    write lock con un UPDATE. Nunca es un IntegrityError.
-    """
-    customer_a = CustomerFactory()
-    customer_b = CustomerFactory()
+        En SQLite no existe ExclusionConstraint, así que el conflicto lo
+        detecta el servicio (AppointmentConflict) tras haber tomado el
+        write lock con un UPDATE. Nunca es un IntegrityError.
+        """
+        customer_a = CustomerFactory()
+        customer_b = CustomerFactory()
 
-    barrier = threading.Barrier(2, timeout=30)
-    start = timezone.now() + timedelta(days=1)
+        barrier = threading.Barrier(2, timeout=30)
+        start = timezone.now() + timedelta(days=1)
 
-    def book(customer):
-        """Worker: un intento de reserva en su propio hilo."""
-        try:
-            cmd = build_create_appointment_command(
-                customer, 
-                validated_data = {
-                "customer":customer,
-                "professional":professional,
-                "service":service,
-                "start_at":start
-                }
+        def book(customer):
+            """Worker: un intento de reserva en su propio hilo."""
+            try:
+                cmd = build_create_appointment_command(
+                    customer, 
+                    validated_data = {
+                    "customer":customer,
+                    "professional":professional,
+                    "service":service,
+                    "start_at":start
+                    }
+                )
+                barrier.wait() 
+                AppointmentService.create_appointment(cmd=cmd)
+                return "ok"
+            except AppointmentConflict:
+                return "conflict" 
+            except OperationalError as exc:
+                if "locked" in str(exc).lower():
+                    return "locked"     
+                raise
+            except IntegrityError:
+                raise
+            finally:
+                connection.close() 
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(book, [customer_a, customer_b]))
+
+        # ── Aserciones de la carrera ─────────────────────────────────────
+        assert results.count("ok") == 1, (
+            f"Debe ganar exactamente uno. Resultados: {results}"
+        )
+        assert results.count("conflict") + results.count("locked") == 1, (
+            f"Debe perder exactamente uno. Resultados: {results}"
+        )
+
+        # ── Aserción de persistencia ─────────────────────────────────────
+        persisted = Appointment.objects.filter(
+            professional=professional,
+            status=Appointment.Status.CONFIRMED,
+        )
+        assert persisted.count() == 1, (
+            f"Debe existir exactamente UNA cita confirmada. "
+            f"Encontradas: {persisted.count()}"
+        )
+
+        # ── Aserción del snapshot (camino ganador) ───────────────────────
+        winner = persisted.get()
+        assert winner.start_at == start
+        assert winner.duration == professionalservice.duration
+        assert winner.price == professionalservice.price
+        assert winner.end_at == start + professionalservice.duration
+        
+    def test_create_parcial_overlappint_appointments_are_rejected(self, customer):
+        #Arrange
+        appointment0 = AppointmentFactory() # Comienza en una hora y termina en dos horas (duracion del servicio 1h )
+        ProfessionalService.objects.create(
+            professional = appointment0.professional,
+            service = appointment0.service,
+            price = 1,
+            duration = timedelta(hours = 1),
             )
-            barrier.wait() 
-            AppointmentService.create_appointment(cmd=cmd)
-            return "ok"
-        except AppointmentConflict:
-            return "conflict" 
-        except OperationalError as exc:
-            if "locked" in str(exc).lower():
-                return "locked"     
-            raise
-        except IntegrityError:
-            raise
-        finally:
-            connection.close() 
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(book, [customer_a, customer_b]))
-
-    # ── Aserciones de la carrera ─────────────────────────────────────
-    assert results.count("ok") == 1, (
-        f"Debe ganar exactamente uno. Resultados: {results}"
-    )
-    assert results.count("conflict") + results.count("locked") == 1, (
-        f"Debe perder exactamente uno. Resultados: {results}"
-    )
-
-    # ── Aserción de persistencia ─────────────────────────────────────
-    persisted = Appointment.objects.filter(
-        professional=professional,
-        status=Appointment.Status.CONFIRMED,
-    )
-    assert persisted.count() == 1, (
-        f"Debe existir exactamente UNA cita confirmada. "
-        f"Encontradas: {persisted.count()}"
-    )
-
-    # ── Aserción del snapshot (camino ganador) ───────────────────────
-    winner = persisted.get()
-    assert winner.start_at == start
-    assert winner.duration == professionalservice.duration
-    assert winner.price == professionalservice.price
-    assert winner.end_at == start + professionalservice.duration
+        
+        command = build_create_appointment_command(
+                  customer,
+                  {"professional": appointment0.professional,
+                  "customer": customer, 
+                  "service": appointment0.service,
+                  "start_at": timezone.now() + timedelta( hours = 1.5)}) # Comienza en una hora y media (se solapan parcialmente)
+        #Act
+        #Assert
+        with pytest.raises(AppointmentConflict):
+            AppointmentService.create_appointment(command)
+            
+    
+    def test_create_total_overlappint_appointments_are_retejected(self, customer):
+        #Arrange
+        appointment0 = AppointmentFactory() # Comienza en una hora y termina en dos horas (duracion del servicio 1h)
+        another_service = ServiceFactory()
+        ProfessionalService.objects.create(
+            professional = appointment0.professional,
+            service = appointment0.service,
+            price = 1,
+            duration = timedelta(hours = 1),
+            )
+        
+        ProfessionalService.objects.create(
+                professional = appointment0.professional,
+                service = another_service,
+                price = 1,
+                duration = timedelta(minutes = 25),
+                )
+        
+        command = build_create_appointment_command(
+                  customer,
+                  {"professional": appointment0.professional,
+                  "customer": customer, 
+                  "service": appointment0.service,
+                  "start_at": timezone.now() + timedelta( hours = 1.5)}) # Comienza cuando la otra cita esta a la mitad y termina antes
+        #Act
+        #Assert
+        with pytest.raises(AppointmentConflict):
+            AppointmentService.create_appointment(command)
+    
+    def test_create_consecutive_appointments_are_accepted(self, customer):
+        #Arrange
+        appointment0 = AppointmentFactory() # Comienza en una hora y termina en dos horas (duracion del servicio 1h)
+        ProfessionalService.objects.create(
+            professional = appointment0.professional,
+            service = appointment0.service,
+            price = 1,
+            duration = timedelta(hours = 1),
+            )
+        
+        start_when_last_finish = appointment0.end_at
+        command = build_create_appointment_command(
+                  customer,
+                  {"professional": appointment0.professional,
+                  "customer": customer, 
+                  "service": appointment0.service,
+                  "start_at": start_when_last_finish}) # Comienza cuando la otra termina(citas consecutivas)
+        
+        # Act
+        appointment = AppointmentService.create_appointment(command) 
+        # Assert
+        assert appointment.start_at == appointment0.end_at
+        assert appointment.professional == appointment0.professional
+        
 
 @pytest.mark.django_db       
 class TestAppointmentListView:
@@ -300,8 +373,59 @@ class TestAppointmentUpdateView:
         response = api_client.patch(self.url)
         
         assert response.status_code == 401
-            
-
+        
+    def test_update_that_provocate_parcial_overlappint_appointments_are_rejected(self, customer, service):
+        # Arrange
+        appointment0 = AppointmentFactory()
+        appointment1 = AppointmentFactory()
+        
+        appointment1.professional = appointment0.professional
+        appointment1.start_at = timezone.now() + timedelta(hours = 4) # Comienza mucho despues de la cita anterior, evitando que se solapen
+        
+        ProfessionalService.objects.create(professional = appointment0.professional, service = appointment0.service, price = 1, duration = timedelta(hours = 1))
+        ProfessionalService.objects.create(professional = appointment0.professional, service = service, price = 1, duration = timedelta(hours = 1) )
+        new_start_at = timezone.now() + timedelta(hours = 1.5)
+        # Act
+        with pytest.raises(AppointmentConflict):
+            AppointmentService.edit_appointment(appointment1, new_start_at, customer)
+        
+    
+    def test_update_that_provocate_total_overlappint_appointments_are_rejected(self, customer):
+        # Arrange
+        appointment0 = AppointmentFactory()
+        appointment1 = AppointmentFactory()
+        
+        appointment1.professional = appointment0.professional
+        appointment1.start_at = timezone.now() + timedelta(hours = 4) # Comienza mucho despues de la cita anterior, evitando que se solapen
+        
+        ProfessionalService.objects.create(professional = appointment0.professional, service = appointment0.service, price = 1, duration = timedelta(hours = 1))
+        ProfessionalService.objects.create(professional = appointment0.professional, service = appointment1.service, price = 1, duration = timedelta(minutes = 20) )
+        new_start_at = timezone.now() + timedelta(hours = 1.5)
+        # Act
+        with pytest.raises(AppointmentConflict):
+            AppointmentService.edit_appointment(appointment1, new_start_at, customer)
+    
+    def test_update_that_provocate_consecutive_appointments_are_rejected(self, customer):
+        # Arrange
+        appointment0 = AppointmentFactory()
+        appointment1 = AppointmentFactory()
+        
+        appointment1.professional = appointment0.professional
+        appointment1.start_at = timezone.now() + timedelta(hours = 4) # Comienza mucho despues de la cita anterior, evitando que se solapen
+        appointment1.end_at = appointment1.start_at + appointment1.duration
+        
+        ProfessionalService.objects.create(professional = appointment0.professional, service = appointment0.service, price = 1, duration = timedelta(hours = 1))
+        ProfessionalService.objects.create(professional = appointment0.professional, service = appointment1.service, price = 1, duration = timedelta(minutes = 1) )
+        new_start_at = appointment0.end_at
+        # Act
+        AppointmentService.edit_appointment(appointment1, new_start_at, customer)
+        appointment1.refresh_from_db()
+        
+        # Assert
+        assert appointment1.start_at == appointment0.end_at
+        assert appointment1.professional == appointment0.professional
+     
+     
 @pytest.mark.django_db
 class TestAppointmentCancelView:
     
@@ -346,3 +470,5 @@ class TestAppointmentCancelView:
         response = api_client.patch(self.url)
         
         assert response.status_code == 401
+        
+        

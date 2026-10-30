@@ -142,7 +142,7 @@ class BaseAppointmentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Appointment
-        fields = ['id','customer_name','customer','professional_name','professional','service', 'start_at','status']
+        fields = ['id','customer_name','customer','professional_name','professional','service', 'start_at']
     
     def validate_start_at(self, start_at):
         if start_at < timezone.now():
@@ -164,6 +164,7 @@ class ReadAppointmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Appointment
         fields = ['customer_name', 'professional_name', 'service_name', 'start_at', 'status']
+        
 class AppointmentUpdateSerializer(serializers.ModelSerializer):
 
     class Meta: 
