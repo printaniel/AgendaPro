@@ -38,7 +38,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'management_system'
+    'management_system',
+    'rest_framework_simplejwt.token_blacklist'
 ]
 
 MIDDLEWARE = [
@@ -136,15 +137,15 @@ REST_FRAMEWORK  = {
     "EXCEPTION_HANDLER": "management_system.api.exception_handler.domain_exception_handler"
 }
 
-SIMPLE_JWT = {
-    
-    'ACCESS_TOKEN_LIFETIME': timedelta(days = 1),
-    'REFRESH_TOKEN_LIFETIME':timedelta(days = 1)
-}
-
-
 AUTH_PASSWORD_VALIDATORS = [ {"NAME": "django.contrib.auth.password_validation." "UserAttributeSimilarityValidator"},
                             {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
                             {"NAME": "django.contrib.auth.password_validation." "CommonPasswordValidator"},
                             {"NAME": "django.contrib.auth.password_validation." "NumericPasswordValidator"}, ]
 
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ROTATE_REFRESH_TOKENS": True,
+    'CHECK_REVOKE_TOKEN': True,
+    "BLACKLIST_AFTER_ROTATION": True,
+}

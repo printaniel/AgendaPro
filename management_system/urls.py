@@ -1,5 +1,4 @@
 from django.urls import path
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from management_system.api.views import appointment_views, customer_views, professional_views, professionalservice_views, service_views
 from management_system.api.views import appointment_views
 from management_system.api.views import (
@@ -8,8 +7,8 @@ from management_system.api.views import (
 
 
 urlpatterns = [
-    path('token/',TokenObtainPairView.as_view(), name = 'token-obtain'),
-    path('token/refresh/', TokenRefreshView.as_view(), name = 'refresh'),
+    path('auth/login',user_views.login_view, name = 'login'),
+    path('auth/refresh/', user_views.CookieTokenRefreshView.as_view(), name = 'refresh'),
     # User
     path('user/list/', user_views.UserListView.as_view(), name = 'user_list'),
     path('user/role-list/', user_views.RoleSeparetedUserListView.as_view(), name = 'user_role_list'),
