@@ -7,7 +7,7 @@ from management_system.api.views import (
 
 
 urlpatterns = [
-    path('auth/login',user_views.login_view, name = 'login'),
+    path('auth/login/',user_views.LoginView.as_view(), name = 'login'),
     path('auth/refresh/', user_views.CookieTokenRefreshView.as_view(), name = 'refresh'),
     # User
     path('user/list/', user_views.UserListView.as_view(), name = 'user_list'),

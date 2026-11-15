@@ -73,7 +73,7 @@ class AppointmentUpdateView(APIView):
 class AppointmentCancelView(APIView):
 
     permission_classes = [IsAuthenticated, IsAppointmentOwnerOrAdmin]
-    def patch(self, request, pk):
+    def post(self, request, pk):
         appointment = AppointmentService.get_not_cancelled_appointment(pk)
 
         self.check_object_permissions(request, appointment)

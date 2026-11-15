@@ -16,7 +16,7 @@ class TestProfessionalCreateView:
         
         url = reverse('professional_create')
         response = api_client.post(url, data = CORRECT_DATA)
-        print(response)
+
         assert response.status_code == 201
         assert 'username' in response.data
         assert 'email' in response.data
