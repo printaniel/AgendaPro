@@ -153,7 +153,7 @@ class TestProfessionalDestroyView:
     @pytest.fixture(autouse = True)
     def setup(self, professional):
         self.professional = professional
-        self.url = reverse('professional_destroy', args = [professional.id])
+        self.url = reverse('professional_deactivate', args = [professional.id])
     
     def test_owner_can_cancel(self, professional_client):
 

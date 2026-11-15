@@ -164,7 +164,7 @@ class TestCustomerDestroyView:
     @pytest.fixture(autouse = True)
     def setup(self, customer):
         self.customer = customer
-        self.url = reverse('customer_cancel', args = [customer.id])
+        self.url = reverse('customer_deactivate', args = [customer.id])
         
     def test_owner_access(self, customer_client):     
         response = customer_client.delete(self.url)
@@ -204,7 +204,7 @@ class TestCustomerDestroyView:
         assert self.customer.is_active == True
             
     def test_non_existing_customer(self, admin_client):
-        response = admin_client.delete(reverse('customer_cancel', args = [999999]))
+        response = admin_client.delete(reverse('customer_deactivate', args = [999999]))
     
         assert response.status_code == 404
 

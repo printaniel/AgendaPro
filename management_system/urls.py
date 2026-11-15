@@ -18,13 +18,13 @@ urlpatterns = [
     path('user/professional-list/', professional_views.ProfessionalListView.as_view(), name = 'professional_list'),
     path('user/<int:pk>/professional-retrieve/', professional_views.ProfessionalRetrieveView.as_view(), name = 'professional_retrieve'),
     path('user/<int:pk>/professional-update/', professional_views.ProfessionalUpdateView.as_view(), name = 'professional_update'),
-    path('user/<int:pk>/professional-destroy/', professional_views.ProfessionalDestroyView.as_view(), name = 'professional_destroy'),
+    path('user/<int:pk>/professional-deactivate/', professional_views.ProfessionalDestroyView.as_view(), name = 'professional_deactivate'),
     # Customer
     path('user/customer-create/', customer_views.CustomerCreateView.as_view(), name = 'customer_create'),
     path('user/customer-list/', customer_views.CustomerListView.as_view(), name = 'customer_list'),
     path('user/<int:pk>/customer-retrieve/', customer_views.CustomerRetrieveView.as_view(), name = 'customer_retrieve'),
     path('user/<int:pk>/customer-update/', customer_views.CustomerUpdateView.as_view(), name = 'customer_update'),
-    path('user/<int:pk>/customer-destroy/', customer_views.CustomerDestroyView.as_view(), name = 'customer_cancel'),
+    path('user/<int:pk>/customer-deactivate/', customer_views.CustomerDestroyView.as_view(), name = 'customer_deactivate'),
     # Service
     path('service/service-list/', service_views.ServiceListView.as_view(),name = 'services_list'),
     path('service/<int:pk>/service-retrieve/',service_views.ServiceRetrieveView.as_view(),name = 'service_retrieve'),
