@@ -1,5 +1,5 @@
 from management_system.models import Appointment
-from management_system.models import Service, User, ProfessionalService, BookingLock
+from management_system.models import Service, User, ProfessionalService
 from management_system.domain.exceptions import (
     ProfessionalDoesNotOfferService,
     EntityNotFound,

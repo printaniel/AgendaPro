@@ -109,9 +109,3 @@ class Appointment(models.Model):
     def __str__(self):
         return f"Appointment: {self.customer.username} - {self.professional.username} - {self.service.service_name} - {self.start_at}"
 
-
-class BookingLock(models.Model):
-    professional = models.OneToOneField(
-        User, on_delete=models.CASCADE, primary_key=True,
-    )
-    last_booking_lock_at = models.DateTimeField()
