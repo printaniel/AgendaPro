@@ -102,9 +102,11 @@ class Appointment(models.Model):
             models.Index(fields=["professional", "status", "start_at", "end_at"]),
         ]
         
-    #TODO
-    def transation_to(self, new_status):
-        pass
+    def transaction_to(self, new_status):
+        if new_status in Appointment.Status:
+            self.status = new_status
+            self.save(update_fields=["status"])
+            
         
     def __str__(self):
         return f"Appointment: {self.customer.username} - {self.professional.username} - {self.service.service_name} - {self.start_at}"
