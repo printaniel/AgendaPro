@@ -471,4 +471,31 @@ class TestAppointmentCancelView:
         
         assert response.status_code == 401
         
+    ### Test de integracion para probar que una cancelacion tardia se marca como late_cancelled
+    def test_late_cancelleted_status(self, user_client_maker):
+        # Arrange
+        owner_customer_client = user_client_maker(self.appointment.customer)
+        date = timezone.now() + timedelta(hours= 2)
+        self.appointment.start_at = date
+        self.appointment.end_at = self.appointment.start_at + self.appointment.duration
+        self.appointment.save()
         
+        response = owner_customer_client.post(self.url)
+        
+        self.appointment.refresh_from_db()
+        assert response.status_code == 200
+        assert self.appointment.status == Appointment.Status.LATE_CANCELLED
+        
+    def test_cancelleted_status(self, user_client_maker):
+        # Arrange
+        owner_customer_client = user_client_maker(self.appointment.customer)
+        date = timezone.now() + timedelta(hours= 3)
+        self.appointment.start_at = date
+        self.appointment.end_at = self.appointment.start_at + self.appointment.duration
+        self.appointment.save()
+            
+        response = owner_customer_client.post(self.url)
+            
+        self.appointment.refresh_from_db()
+        assert response.status_code == 200
+        assert self.appointment.status == Appointment.Status.CANCELLED

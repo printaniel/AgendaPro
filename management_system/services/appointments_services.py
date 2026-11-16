@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.db import transaction
 
 
-LATE_CANCELLED_TIME = timedelta(days = 2)
+LATE_CANCELLED_TIME = timedelta(hours = 2)
 
 class AppointmentService:
     
@@ -66,10 +66,13 @@ class AppointmentService:
     def cancel_appointment(appointment: Appointment, now = None):     
         now = now or timezone.now()
         late_cancelled = appointment.start_at - now < LATE_CANCELLED_TIME
+        print(late_cancelled)
+        print(appointment.start_at)
+        print(now)
         if late_cancelled: 
-            appointment.status = appointment.Status.LATE_CANCELLED
+            appointment.transaction_to(appointment.Status.LATE_CANCELLED)
         else:
-            appointment.status = appointment.Status.CANCELLED
+            appointment.transaction_to(appointment.Status.CANCELLED)
         appointment.cancelled_at = now
         appointment.save(update_fields=["status", "cancelled_at"])
 
