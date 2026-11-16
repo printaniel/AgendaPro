@@ -26,15 +26,9 @@ class AppointmentService:
         end_at = cmd.start_at + professional_service.duration
 
         with transaction.atomic():
-            """forzar el lock de escritura 
-            Un UPDATE real (aunque sea trivial) obliga a SQLite a
-            tomar el write lock. Sin esto, el SELECT posterior
-            podría leer un estado que otro hilo va a modificar
-            antes de nuestro INSERT."""
-            BookingLock.objects.filter(professional = cmd.professional).update(
-                last_booking_lock_at=timezone.now()
-            )
-
+            
+            User.objects.select_for_update().get(id=cmd.professional.id)
+            
             if Appointment.objects.filter(
                 professional=cmd.professional,
                 status=Appointment.Status.CONFIRMED,
@@ -61,6 +55,7 @@ class AppointmentService:
         AppointmentService._validate_customer_professional_role(user)
         if new_start_at:
             appointment.start_at = new_start_at
+            appointment.end_at = new_start_at + appointment.duration
         AppointmentService._validate_recerved_date(appointment)
         appointment.save()
 
@@ -94,10 +89,12 @@ class AppointmentService:
             raise ProfessionalDoesNotOfferService
         
     def _validate_recerved_date(appointment: Appointment):
-        if Appointment.objects.filter(
-            professional=appointment.professional,
-            status=Appointment.Status.CONFIRMED,
-            start_at__lt=appointment.end_at,
-            end_at__gt=appointment.start_at,
-            ).exclude(id = appointment.id).exists():
-                raise AppointmentConflict()
+        with transaction.atomic():
+            User.objects.select_for_update().get(id=appointment.professional.id)
+            if Appointment.objects.filter(
+                professional=appointment.professional,
+                status=Appointment.Status.CONFIRMED,
+                start_at__lt=appointment.end_at,
+                end_at__gt=appointment.start_at,
+                ).exclude(id = appointment.id).exists():
+                    raise AppointmentConflict()
