@@ -435,39 +435,39 @@ class TestAppointmentCancelView:
         self.url = reverse('appointment_cancel', args = [appointment.id])
     
     def test_admin_can_access(self, admin_client):        
-        response = admin_client.post(self.url)   
+        response = admin_client.put(self.url)   
         self.appointment.refresh_from_db()
         assert response.status_code == 200
         assert self.appointment.cancelled_at != None
     
     def test_professional_owner_can_access(self, user_client_maker):
         profesional_client = user_client_maker(self.appointment.professional)
-        response = profesional_client.post(self.url)   
+        response = profesional_client.put(self.url)   
         self.appointment.refresh_from_db()
         assert response.status_code == 200
         assert self.appointment.cancelled_at != None
     
     def test_customer_owner_can_access(self, user_client_maker):
         customer_client = user_client_maker(self.appointment.customer)
-        response = customer_client.post(self.url)   
+        response = customer_client.put(self.url)   
         self.appointment.refresh_from_db()
         assert response.status_code == 200
         assert self.appointment.cancelled_at != None
             
     def test_another_professional_cannot_access(self, user_client_maker):
         another_professional_client = user_client_maker(ProfessionalFactory())
-        response = another_professional_client.post(self.url)
+        response = another_professional_client.put(self.url)
         
         assert response.status_code == 403
     
     def test_another_customer_cannot_access(self, user_client_maker):
         another_customer_client = user_client_maker(CustomerFactory())
-        response = another_customer_client.post(self.url)
+        response = another_customer_client.put(self.url)
         
         assert response.status_code == 403    
         
     def test_non_authenticated_user_cannot_access(self, api_client):
-        response = api_client.post(self.url)
+        response = api_client.put(self.url)
         
         assert response.status_code == 401
         
@@ -480,7 +480,7 @@ class TestAppointmentCancelView:
         self.appointment.end_at = self.appointment.start_at + self.appointment.duration
         self.appointment.save()
         
-        response = owner_customer_client.post(self.url)
+        response = owner_customer_client.put(self.url)
         
         self.appointment.refresh_from_db()
         assert response.status_code == 200
@@ -494,7 +494,7 @@ class TestAppointmentCancelView:
         self.appointment.end_at = self.appointment.start_at + self.appointment.duration
         self.appointment.save()
             
-        response = owner_customer_client.post(self.url)
+        response = owner_customer_client.put(self.url)
             
         self.appointment.refresh_from_db()
         assert response.status_code == 200

@@ -43,4 +43,8 @@ urlpatterns = [
     path('appointment/<int:pk>/appointment-retrieve/', appointment_views.AppointmentRetrieveView.as_view(), name = 'appointment_retrieve'),
     path('appointment/<int:pk>/appointment-update/',appointment_views.AppointmentUpdateView.as_view(), name = 'appointment_update'),
     path('appointment/<int:pk>/appointment-cancel/',appointment_views.AppointmentCancelView.as_view(), name = 'appointment_cancel'),
+    #Workdays
+    path('workday/workday-list/<int:professional_id>/', professional_views.WorkDayListView.as_view(), name = 'workday_list'),
+    path('workday/workday-create/<int:professional_id>/', professional_views.WorkDayWriteView.as_view(), name = 'workday_create'),
+    path('workday/workday-update/<int:professional_id>/', professional_views.WorkDayWriteView.as_view(), name = 'workday_update'),
 ]

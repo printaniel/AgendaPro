@@ -82,11 +82,11 @@ class Appointment(models.Model):
     service = models.ForeignKey(Service, on_delete = models.PROTECT)
     start_at = models.DateTimeField()
     
-    end_at = models.DateTimeField()
-    duration = models.DurationField()
-    price = models.DecimalField(max_digits = 10, decimal_places = 2)
+    end_at       = models.DateTimeField()
+    duration     = models.DurationField()
+    price        = models.DecimalField(max_digits = 10, decimal_places = 2)
     cancelled_at = models.DateField(null = True, blank = True) 
-    create_at = models.DateTimeField(auto_now_add = True)
+    create_at    = models.DateTimeField(auto_now_add = True)
     
     
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.CONFIRMED)
@@ -111,3 +111,36 @@ class Appointment(models.Model):
     def __str__(self):
         return f"Appointment: {self.customer.username} - {self.professional.username} - {self.service.service_name} - {self.start_at}"
 
+
+
+class DayOfWeek(models.TextChoices):
+    MONDAY    = "monday",    "Monday"
+    TUESDAY   = "tuesday",   "Tuesday"
+    WEDNESDAY = "wednesday", "Wednesday"
+    THURSDAY  = "thursday",  "Thursday"
+    FRIDAY    = "friday",    "Friday"
+    SATURDAY  = "saturday",  "Saturday"
+    SUNDAY    = "sunday",    "Sunday"
+
+
+class WorkDay(models.Model):
+    professional = models.ForeignKey(
+        "User",
+        related_name="work_days",
+        on_delete=models.CASCADE,
+    )
+    day        = models.CharField(max_length=9, choices=DayOfWeek.choices)
+    start_time = models.TimeField()
+    end_time   = models.TimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["professional", "day"],
+                name="unique_professional_day",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(end_time__gt=models.F("start_time")),
+                name="workday_end_after_start",
+            ),
+        ]
