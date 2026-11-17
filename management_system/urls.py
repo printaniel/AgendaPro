@@ -1,9 +1,13 @@
 from django.urls import path
-from management_system.api.views import appointment_views, customer_views, professional_views, professionalservice_views, service_views
-from management_system.api.views import appointment_views
 from management_system.api.views import (
-    user_views
-)
+    appointment_views,
+    customer_views,
+    professional_views,
+    professionalservice_views,
+    service_views,
+    user_views,
+    work_days_views)
+
 
 
 urlpatterns = [
@@ -44,7 +48,6 @@ urlpatterns = [
     path('appointment/<int:pk>/appointment-update/',appointment_views.AppointmentUpdateView.as_view(), name = 'appointment_update'),
     path('appointment/<int:pk>/appointment-cancel/',appointment_views.AppointmentCancelView.as_view(), name = 'appointment_cancel'),
     #Workdays
-    path('workday/workday-list/<int:professional_id>/', professional_views.WorkDayListView.as_view(), name = 'workday_list'),
-    path('workday/workday-create/<int:professional_id>/', professional_views.WorkDayWriteView.as_view(), name = 'workday_create'),
-    path('workday/workday-update/<int:professional_id>/', professional_views.WorkDayWriteView.as_view(), name = 'workday_update'),
+    path('workday/workday-list/', work_days_views.WorkDaysListView.as_view(), name = 'workday_list'),
+    path('workday/workday-create/', work_days_views.WorkDaysWriteView.as_view(), name = 'workday_create'),
 ]

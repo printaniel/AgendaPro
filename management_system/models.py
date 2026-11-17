@@ -144,3 +144,6 @@ class WorkDay(models.Model):
                 name="workday_end_after_start",
             ),
         ]
+    
+    def __str__(self):
+        return f"{self.professional.username} - {self.day} - {self.start_time} to {self.end_time}"
