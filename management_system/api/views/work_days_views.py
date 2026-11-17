@@ -4,7 +4,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 
-class WorkdaysWriteView(APIView):
+class WorkDaysWriteView(APIView):
     """Vista para crear los días de trabajo de un profesional."""
     def post(self, request):
         serializer = WorkScheduleSerializer(data=request.data)
@@ -27,7 +27,7 @@ class WorkdaysWriteView(APIView):
         
         return Response({"message": "Work days created successfully."}, status=status.HTTP_201_CREATED)
 
-class WorkdaysListView(APIView):
+class WorkDaysListView(APIView):
     """Vista para listar los días de trabajo de un profesional."""
     def get(self, request):
         professional = request.user
