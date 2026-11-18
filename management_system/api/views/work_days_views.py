@@ -1,5 +1,6 @@
 from management_system.api.serializers import WorkDayOutputSerializer, WorkScheduleSerializer
 from management_system.models import WorkDay
+from management_system.services.work_days_services import WorkDayService
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -10,6 +11,7 @@ class WorkDaysWriteView(APIView):
         serializer = WorkScheduleSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         work_days_data = serializer.validated_data['work_days']
+        WorkDayService.validate_work_day_conflicts(request.user, work_days_data)
         
         professional = request.user
         

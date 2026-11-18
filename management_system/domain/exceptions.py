@@ -27,4 +27,11 @@ class EntityNotFound(DomainException):
 class NotAllowedAction(DomainException):
     code = 'not_allowed'
     default_message = 'You are not allowed to do this action '
+    
+class WorkDayConflict(DomainException):
+    code = 'work_day_conflict'
+    default_message = 'The work days have conflicts with existing appointments'
+    def __init__(self, conflicts):
+        self.conflicts = conflicts
+        super().__init__(self.default_message)
 
