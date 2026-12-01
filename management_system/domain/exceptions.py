@@ -31,7 +31,7 @@ class NotAllowedAction(DomainException):
 class WorkDayConflict(DomainException):
     code = 'work_day_conflict'
     default_message = 'The work days have conflicts with existing appointments'
-    def __init__(self, conflicts):
+    def __init__(self, conflicts, message = default_message):
         self.conflicts = conflicts
         super().__init__(self.default_message)
 

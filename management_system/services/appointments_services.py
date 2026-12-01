@@ -1,5 +1,6 @@
+import management_system
 from management_system.models import Appointment
-from management_system.models import Service, User, ProfessionalService
+from management_system.models import Service, User, ProfessionalService, WorkDay
 from management_system.domain.exceptions import (
     ProfessionalDoesNotOfferService,
     EntityNotFound,
@@ -7,6 +8,7 @@ from management_system.domain.exceptions import (
     InvalidRole
     )
 from management_system.domain.commands import CreateAppointmentCommand
+from management_system.domain.exceptions import WorkDayConflict
 from datetime import timedelta, datetime
 from django.db import transaction
 from django.utils import timezone
@@ -36,6 +38,16 @@ class AppointmentService:
                 end_at__gt=cmd.start_at,
             ).exists():
                 raise AppointmentConflict()
+
+            # Validacion de que la fecha este dentro de los dias de trabajo del profesional
+            # Error TODO
+            if cmd.start_at.weekday() not in WorkDay.objects.filter(professional=cmd.professional).values_list('day', flat=True):
+                raise WorkDayConflict('The professional does not work on this day')
+            
+            # Validacion del horario del profesional con respecto a la cita
+            day_of_work = WorkDay.objects.filter(professional = cmd.professional, day = cmd.start_at.strftime('%A').lower()).first()
+            if cmd.start_at < day_of_work.start_time or end_at > day_of_work.end_time:
+                raise WorkDayConflict('The appointment time is outside of the professional\'s working hours')
 
             return Appointment.objects.create(
                 customer=cmd.customer,
@@ -101,3 +113,5 @@ class AppointmentService:
                 end_at__gt=appointment.start_at,
                 ).exclude(id = appointment.id).exists():
                     raise AppointmentConflict()
+                
+        

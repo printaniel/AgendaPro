@@ -9,7 +9,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "5433:5432"   # Opcional: útil si quieres conectarte con DBeaver/pgAdmin
+      - "5431:5431"   # Opcional: útil si quieres conectarte con DBeaver/pgAdmin
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U agendapro_user -d agendapro"]
       interval: 5s
