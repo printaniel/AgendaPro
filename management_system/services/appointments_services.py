@@ -39,15 +39,32 @@ class AppointmentService:
             ).exists():
                 raise AppointmentConflict()
 
-            # Validacion de que la fecha este dentro de los dias de trabajo del profesional
-            # Error TODO
-            if cmd.start_at.weekday() not in WorkDay.objects.filter(professional=cmd.professional).values_list('day', flat=True):
-                raise WorkDayConflict('The professional does not work on this day')
+            # Comprobar que la fecha de la nueva cita este dentro de los dias de trabajo del profesional
+            if not WorkDay.objects.filter(professional = cmd.professional, day = cmd.start_at.strftime('%A').lower()).exists():
+                raise WorkDayConflict('The appointment day is not within the professional\'s working days')
             
-            # Validacion del horario del profesional con respecto a la cita
+            # Comprobar que el horario de la nueva cita este dentro del horario de trabajo del profesional
             day_of_work = WorkDay.objects.filter(professional = cmd.professional, day = cmd.start_at.strftime('%A').lower()).first()
-            if cmd.start_at < day_of_work.start_time or end_at > day_of_work.end_time:
-                raise WorkDayConflict('The appointment time is outside of the professional\'s working hours')
+            # Comprobar que el incio de la cita no sea menor al inicio del dia de trabajo y que el fin de la cita no sea mayor al fin del dia de trabajo
+            local_start_at = timezone.localtime(cmd.start_at)
+            local_end_at = timezone.localtime(end_at)
+
+            day_of_work = WorkDay.objects.filter(
+                professional=cmd.professional,
+                day=local_start_at.strftime("%A").lower(),
+            ).first()
+
+            if day_of_work is None:
+                raise WorkDayConflict("The professional does not work on this day")
+
+            if (
+                local_start_at.date() != local_end_at.date()
+                or local_start_at.time() < day_of_work.start_time
+                or local_end_at.time() > day_of_work.end_time
+            ):
+                raise WorkDayConflict(
+                    "The appointment time is outside of the professional's working hours"
+                )
 
             return Appointment.objects.create(
                 customer=cmd.customer,
@@ -68,6 +85,9 @@ class AppointmentService:
         if new_start_at:
             appointment.start_at = new_start_at
             appointment.end_at = new_start_at + appointment.duration
+        #TODO Validamos que la nueva fecha de la cita este dentro de los dias de trabajo del profesional
+        
+        #TODO Validamos que el nuevo horario de la cita este dentro del horario del profesional       
         AppointmentService._validate_recerved_date(appointment)
         appointment.save()
 
