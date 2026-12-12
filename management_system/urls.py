@@ -50,4 +50,6 @@ urlpatterns = [
     #Workdays
     path('workday/workday-list/', work_days_views.WorkDaysListView.as_view(), name = 'workday_list'),
     path('workday/workday-create/', work_days_views.WorkDaysWriteView.as_view(), name = 'workday_create'),
+    path('workday/<int:professional_id>/workday-list-for-client/', work_days_views.WorkDaysListViewForClient.as_view(), name = 'workday_list_for_client'),
+    
 ]

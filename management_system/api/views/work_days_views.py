@@ -41,3 +41,12 @@ class WorkDaysListView(APIView):
         work_days = WorkDay.objects.filter(professional=professional)
         serializer = WorkDayOutputSerializer(work_days, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+    
+class WorkDaysListViewForClient(APIView):
+    """Vista que un cliente pueda ver los dias de trabajo de un profesional."""
+    permission_classes = [IsAuthenticated]
+    
+    def get(self, request, professional_id):
+        work_days = WorkDay.objects.filter(professional__id=professional_id)
+        serializer = WorkDayOutputSerializer(work_days, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
