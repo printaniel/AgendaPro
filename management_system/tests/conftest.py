@@ -5,7 +5,7 @@ from management_system.tests.factories import (
     AdminFactory,
     ServiceFactory,
     AppointmentFactory)
-from management_system.models import ProfessionalService, Appointment
+from management_system.models import ProfessionalService, Appointment, WorkDay
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 from datetime import timedelta
@@ -101,6 +101,17 @@ def appointment_maker():
             price = price,
             duration = duration,
             end_at = end_at
+        )
+    return _maker
+
+@pytest.fixture
+def work_day_maker():
+    def _maker(professional, day, start_time, end_time):
+        return WorkDay.objects.create(
+            professional = professional,
+            day = day,
+            start_time = start_time,
+            end_time = end_time,
         )
     return _maker
 

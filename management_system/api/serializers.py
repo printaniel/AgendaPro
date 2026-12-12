@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from management_system.models import User, Service, ProfessionalService, Appointment, User
+from management_system.models import User, Service, ProfessionalService, Appointment, User , WorkDay, DayOfWeek
 from django.utils import timezone
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -177,6 +177,38 @@ class AppointmentUpdateSerializer(serializers.ModelSerializer):
         return start_at       
 
 
+class WorkDayInputSerializer(serializers.Serializer):
+    """Valida UN día. No toca la DB."""
+    day        = serializers.ChoiceField(choices=DayOfWeek.choices)
+    start_time = serializers.TimeField()
+    end_time   = serializers.TimeField()
+
+    def validate(self, attrs):
+        if attrs["end_time"] <= attrs["start_time"]:
+            raise serializers.ValidationError(
+                {"end_time": "end_time debe ser mayor que start_time."}
+            )
+        return attrs
+
+
+class WorkScheduleSerializer(serializers.Serializer):
+    """Valida el payload completo.  reemplazo total."""
+    work_days = WorkDayInputSerializer(many=True, allow_empty=True)
+
+    def validate_work_days(self, value):
+        days = [item["day"] for item in value]
+        duplicados = {d for d in days if days.count(d) > 1}
+        if duplicados:
+            raise serializers.ValidationError(
+                f"Días duplicados: {', '.join(sorted(duplicados))}"
+            )
+        return value
+
+
+class WorkDayOutputSerializer(serializers.ModelSerializer):
+    class Meta:
+        model  = WorkDay
+        fields = ["id", "day", "start_time", "end_time"]
     
 
 

@@ -8,6 +8,7 @@ from management_system.domain.exceptions import (
     EntityNotFound,
     InvalidRole,
     ProfessionalDoesNotOfferService,
+    WorkDayConflict,
 )
 from django.db import IntegrityError
 
@@ -16,7 +17,7 @@ HTTP_STATUS_BY_ERROR = {
     AppointmentConflict: 409,
     ProfessionalDoesNotOfferService: 400,
     InvalidRole: 403,
-
+    WorkDayConflict: 409,
 }
 
 

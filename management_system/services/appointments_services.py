@@ -1,5 +1,6 @@
+import management_system
 from management_system.models import Appointment
-from management_system.models import Service, User, ProfessionalService
+from management_system.models import Service, User, ProfessionalService, WorkDay
 from management_system.domain.exceptions import (
     ProfessionalDoesNotOfferService,
     EntityNotFound,
@@ -7,6 +8,7 @@ from management_system.domain.exceptions import (
     InvalidRole
     )
 from management_system.domain.commands import CreateAppointmentCommand
+from management_system.domain.exceptions import WorkDayConflict
 from datetime import timedelta, datetime
 from django.db import transaction
 from django.utils import timezone
@@ -37,6 +39,32 @@ class AppointmentService:
             ).exists():
                 raise AppointmentConflict()
 
+            # Comprobar que la fecha de la nueva cita este dentro de los dias de trabajo del profesional
+            if not WorkDay.objects.filter(professional = cmd.professional, day = cmd.start_at.strftime('%A').lower()).exists():
+                raise WorkDayConflict('The appointment day is not within the professional\'s working days')
+            
+            day_of_work = WorkDay.objects.filter(professional = cmd.professional, day = cmd.start_at.strftime('%A').lower()).first()
+            # Comprobar que el incio de la cita no sea menor al inicio del dia de trabajo y que el fin de la cita no sea mayor al fin del dia de trabajo
+            local_start_at = timezone.localtime(cmd.start_at)
+            local_end_at = timezone.localtime(end_at)
+
+            day_of_work = WorkDay.objects.filter(
+                professional=cmd.professional,
+                day=local_start_at.strftime("%A").lower(),
+            ).first()
+
+            if day_of_work is None:
+                raise WorkDayConflict("The professional does not work on this day")
+
+            if (
+                local_start_at.date() != local_end_at.date()
+                or local_start_at.time() < day_of_work.start_time
+                or local_end_at.time() > day_of_work.end_time
+            ):
+                raise WorkDayConflict(
+                    "The appointment time is outside of the professional's working hours"
+                )
+
             return Appointment.objects.create(
                 customer=cmd.customer,
                 professional=cmd.professional,
@@ -56,6 +84,15 @@ class AppointmentService:
         if new_start_at:
             appointment.start_at = new_start_at
             appointment.end_at = new_start_at + appointment.duration
+        #Validar que la cita no cruce medianoche
+        if appointment.start_at.date() != appointment.end_at.date():
+            raise WorkDayConflict("The appointment spans multiple days")
+        #Validar que la nueva fecha de la cita este dentro de los dias de trabajo del profesional
+        if not WorkDay.objects.filter(professional = appointment.professional, day = appointment.start_at.strftime('%A').lower()).exists():
+            raise WorkDayConflict('The appointment day is not within the professional\'s working days')       
+        #Validar que el nuevo horario de la cita este dentro del horario del profesional
+        if not WorkDay.objects.filter(professional = appointment.professional, day = appointment.start_at.strftime('%A').lower(), start_time__lte = appointment.start_at.time(), end_time__gte = appointment.end_at.time()).exists():
+            raise WorkDayConflict('The appointment time is not within the professional\'s working hours')
         AppointmentService._validate_recerved_date(appointment)
         appointment.save()
 
@@ -66,9 +103,6 @@ class AppointmentService:
     def cancel_appointment(appointment: Appointment, now = None):     
         now = now or timezone.now()
         late_cancelled = appointment.start_at - now < LATE_CANCELLED_TIME
-        print(late_cancelled)
-        print(appointment.start_at)
-        print(now)
         if late_cancelled: 
             appointment.transaction_to(appointment.Status.LATE_CANCELLED)
         else:
@@ -101,3 +135,5 @@ class AppointmentService:
                 end_at__gt=appointment.start_at,
                 ).exclude(id = appointment.id).exists():
                     raise AppointmentConflict()
+                
+        
