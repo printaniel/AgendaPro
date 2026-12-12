@@ -1,7 +1,7 @@
 from django.utils import timezone
 from django.db.models import Q
 from ..models import Appointment, DayOfWeek
-from ..domain.exceptions import ConflictingWorkDays, WorkDayConflict
+from ..domain.exceptions import WorkDayConflict
 
     # Mapa locale-independiente (strftime("%A") depende del locale del server → bug latente)
 _WEEKDAY_TO_DAY = {

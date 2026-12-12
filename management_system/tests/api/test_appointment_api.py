@@ -1,7 +1,7 @@
 import pytest
 from django.urls import reverse
-from datetime import timedelta, datetime
-from management_system.models import Appointment, ProfessionalService
+from datetime import timedelta, datetime, time
+from management_system.models import Appointment, ProfessionalService, WorkDay
 from management_system.tests.factories import ProfessionalFactory, CustomerFactory, AppointmentFactory, ServiceFactory
 from management_system.api.command_builders import build_create_appointment_command
 from management_system.services.appointments_services import AppointmentService
@@ -11,6 +11,33 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from django.db import OperationalError, connection, IntegrityError
 from django.utils.dateparse import parse_datetime
+
+
+WEEKDAYS = [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+]
+
+
+def future_midday(days_ahead: int = 1, hour: int = 10):
+    return (timezone.now() + timedelta(days=days_ahead)).replace(
+        hour=hour, minute=0, second=0, microsecond=0
+    )
+
+
+def full_workday(professional, moment, start_hour: int = 9, end_hour: int = 17):
+    local = timezone.localtime(moment)
+    return WorkDay.objects.create(
+        professional=professional,
+        day=WEEKDAYS[local.weekday()],
+        start_time=time(start_hour, 0),
+        end_time=time(end_hour, 0),
+    )
 
 
 @pytest.mark.django_db
@@ -110,7 +137,8 @@ class TestAppointmentCreateView:
         customer_b = CustomerFactory()
 
         barrier = threading.Barrier(2, timeout=30)
-        start = timezone.now() + timedelta(days=1)
+        start = future_midday(hour=10)
+        full_workday(professional, start)
 
         def book(customer):
             """Worker: un intento de reserva en su propio hilo."""
@@ -219,7 +247,9 @@ class TestAppointmentCreateView:
     
     def test_create_consecutive_appointments_are_accepted(self, customer):
         #Arrange
-        appointment0 = AppointmentFactory() # Comienza en una hora y termina en dos horas (duracion del servicio 1h)
+        safe_start = future_midday(hour=10)
+        appointment0 = AppointmentFactory(start_at=safe_start, end_at=safe_start + timedelta(hours=1)) # Comienza a las 10 y termina a las 11 (duracion del servicio 1h)
+        full_workday(appointment0.professional, safe_start)
         ProfessionalService.objects.create(
             professional = appointment0.professional,
             service = appointment0.service,
@@ -332,9 +362,20 @@ class TestAppointmentRetrieveView:
 class TestAppointmentUpdateView:
     
     @pytest.fixture(autouse= True)
-    def setup(self, appointment):
+    def setup(self, appointment, work_day_maker):
         self.appointment = appointment
-        self.correct_start_at = timezone.now() + timedelta(hours = 1)
+        seed_start = future_midday(hour=10)
+        self.appointment.start_at = seed_start
+        self.appointment.end_at = seed_start + self.appointment.duration
+        self.appointment.save()
+        local = timezone.localtime(seed_start)
+        work_day_maker(
+            self.appointment.professional,
+            WEEKDAYS[local.weekday()],
+            time(9, 0),
+            time(17, 0),
+        )
+        self.correct_start_at = seed_start.replace(hour=11)
         self.url = reverse('appointment_update', args = [appointment.id])
     
     def test_admin_can_access(self, admin_client):        
@@ -376,15 +417,17 @@ class TestAppointmentUpdateView:
         
     def test_update_that_provocate_parcial_overlappint_appointments_are_rejected(self, customer, service):
         # Arrange
-        appointment0 = AppointmentFactory()
+        base = future_midday(hour=10)
+        appointment0 = AppointmentFactory(start_at=base, end_at=base + timedelta(hours=1))
         appointment1 = AppointmentFactory()
+        full_workday(appointment0.professional, base)
         
         appointment1.professional = appointment0.professional
-        appointment1.start_at = timezone.now() + timedelta(hours = 4) # Comienza mucho despues de la cita anterior, evitando que se solapen
+        appointment1.start_at = base + timedelta(hours = 4) # Comienza mucho despues de la cita anterior, evitando que se solapen
         
         ProfessionalService.objects.create(professional = appointment0.professional, service = appointment0.service, price = 1, duration = timedelta(hours = 1))
         ProfessionalService.objects.create(professional = appointment0.professional, service = service, price = 1, duration = timedelta(hours = 1) )
-        new_start_at = timezone.now() + timedelta(hours = 1.5)
+        new_start_at = base + timedelta(hours = 0.5)
         # Act
         with pytest.raises(AppointmentConflict):
             AppointmentService.edit_appointment(appointment1, new_start_at, customer)
@@ -392,26 +435,30 @@ class TestAppointmentUpdateView:
     
     def test_update_that_provocate_total_overlappint_appointments_are_rejected(self, customer):
         # Arrange
-        appointment0 = AppointmentFactory()
+        base = future_midday(hour=10)
+        appointment0 = AppointmentFactory(start_at=base, end_at=base + timedelta(hours=1))
         appointment1 = AppointmentFactory()
+        full_workday(appointment0.professional, base)
         
         appointment1.professional = appointment0.professional
-        appointment1.start_at = timezone.now() + timedelta(hours = 4) # Comienza mucho despues de la cita anterior, evitando que se solapen
+        appointment1.start_at = base + timedelta(hours = 4) # Comienza mucho despues de la cita anterior, evitando que se solapen
         
         ProfessionalService.objects.create(professional = appointment0.professional, service = appointment0.service, price = 1, duration = timedelta(hours = 1))
         ProfessionalService.objects.create(professional = appointment0.professional, service = appointment1.service, price = 1, duration = timedelta(minutes = 20) )
-        new_start_at = timezone.now() + timedelta(hours = 1.5)
+        new_start_at = base + timedelta(hours = 0.5)
         # Act
         with pytest.raises(AppointmentConflict):
             AppointmentService.edit_appointment(appointment1, new_start_at, customer)
     
     def test_update_that_provocate_consecutive_appointments_are_rejected(self, customer):
         # Arrange
-        appointment0 = AppointmentFactory()
+        base = future_midday(hour=10)
+        appointment0 = AppointmentFactory(start_at=base, end_at=base + timedelta(hours=1))
         appointment1 = AppointmentFactory()
+        full_workday(appointment0.professional, base)
         
         appointment1.professional = appointment0.professional
-        appointment1.start_at = timezone.now() + timedelta(hours = 4) # Comienza mucho despues de la cita anterior, evitando que se solapen
+        appointment1.start_at = base + timedelta(hours = 4) # Comienza mucho despues de la cita anterior, evitando que se solapen
         appointment1.end_at = appointment1.start_at + appointment1.duration
         
         ProfessionalService.objects.create(professional = appointment0.professional, service = appointment0.service, price = 1, duration = timedelta(hours = 1))
