@@ -390,13 +390,6 @@ class TestAppointmentUpdateWorkDayValidation:
         assert appointment.start_at == new_start
         assert appointment.end_at == new_start + timedelta(hours=8)
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "edit_appointment no rechaza citas que cruzan medianoche "
-            "(create_appointment sí lo hace)"
-        ),
-    )
     def test_edit_crossing_midnight_is_rejected(
         self, customer_client, professional, customer, service, work_day_maker,
         appointment_maker,

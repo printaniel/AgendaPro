@@ -84,6 +84,9 @@ class AppointmentService:
         if new_start_at:
             appointment.start_at = new_start_at
             appointment.end_at = new_start_at + appointment.duration
+        #Validar que la cita no cruce medianoche
+        if appointment.start_at.date() != appointment.end_at.date():
+            raise WorkDayConflict("The appointment spans multiple days")
         #Validar que la nueva fecha de la cita este dentro de los dias de trabajo del profesional
         if not WorkDay.objects.filter(professional = appointment.professional, day = appointment.start_at.strftime('%A').lower()).exists():
             raise WorkDayConflict('The appointment day is not within the professional\'s working days')       
@@ -100,9 +103,6 @@ class AppointmentService:
     def cancel_appointment(appointment: Appointment, now = None):     
         now = now or timezone.now()
         late_cancelled = appointment.start_at - now < LATE_CANCELLED_TIME
-        print(late_cancelled)
-        print(appointment.start_at)
-        print(now)
         if late_cancelled: 
             appointment.transaction_to(appointment.Status.LATE_CANCELLED)
         else:
