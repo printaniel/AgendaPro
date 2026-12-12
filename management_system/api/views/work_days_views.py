@@ -1,12 +1,15 @@
 from management_system.api.serializers import WorkDayOutputSerializer, WorkScheduleSerializer
 from management_system.models import WorkDay
 from management_system.services.work_days_services import WorkDayService
+from management_system.api.permissions import IsProfessionalOrAdmin
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 
 class WorkDaysWriteView(APIView):
     """Vista para crear los días de trabajo de un profesional."""
+    permission_classes = [IsAuthenticated, IsProfessionalOrAdmin]
     def post(self, request):
         serializer = WorkScheduleSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -30,7 +33,9 @@ class WorkDaysWriteView(APIView):
         return Response({"message": "Work days created successfully."}, status=status.HTTP_201_CREATED)
 
 class WorkDaysListView(APIView):
-    """Vista para listar los días de trabajo de un profesional."""
+    """Vista que un profesional pueda ver sus dias de trabajo."""
+    permission_classes = [IsAuthenticated, IsProfessionalOrAdmin]
+    
     def get(self, request):
         professional = request.user
         work_days = WorkDay.objects.filter(professional=professional)

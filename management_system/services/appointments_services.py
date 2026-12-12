@@ -43,7 +43,6 @@ class AppointmentService:
             if not WorkDay.objects.filter(professional = cmd.professional, day = cmd.start_at.strftime('%A').lower()).exists():
                 raise WorkDayConflict('The appointment day is not within the professional\'s working days')
             
-            # Comprobar que el horario de la nueva cita este dentro del horario de trabajo del profesional
             day_of_work = WorkDay.objects.filter(professional = cmd.professional, day = cmd.start_at.strftime('%A').lower()).first()
             # Comprobar que el incio de la cita no sea menor al inicio del dia de trabajo y que el fin de la cita no sea mayor al fin del dia de trabajo
             local_start_at = timezone.localtime(cmd.start_at)
@@ -85,9 +84,12 @@ class AppointmentService:
         if new_start_at:
             appointment.start_at = new_start_at
             appointment.end_at = new_start_at + appointment.duration
-        #TODO Validamos que la nueva fecha de la cita este dentro de los dias de trabajo del profesional
-        
-        #TODO Validamos que el nuevo horario de la cita este dentro del horario del profesional       
+        #Validar que la nueva fecha de la cita este dentro de los dias de trabajo del profesional
+        if not WorkDay.objects.filter(professional = appointment.professional, day = appointment.start_at.strftime('%A').lower()).exists():
+            raise WorkDayConflict('The appointment day is not within the professional\'s working days')       
+        #Validar que el nuevo horario de la cita este dentro del horario del profesional
+        if not WorkDay.objects.filter(professional = appointment.professional, day = appointment.start_at.strftime('%A').lower(), start_time__lte = appointment.start_at.time(), end_time__gte = appointment.end_at.time()).exists():
+            raise WorkDayConflict('The appointment time is not within the professional\'s working hours')
         AppointmentService._validate_recerved_date(appointment)
         appointment.save()
 
