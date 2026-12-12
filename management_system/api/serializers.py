@@ -196,12 +196,19 @@ class WorkScheduleSerializer(serializers.Serializer):
     work_days = WorkDayInputSerializer(many=True, allow_empty=True)
 
     def validate_work_days(self, value):
-        days = [item["day"] for item in value]
-        duplicados = {d for d in days if days.count(d) > 1}
-        if duplicados:
-            raise serializers.ValidationError(
-                f"Días duplicados: {', '.join(sorted(duplicados))}"
-            )
+        intervals_by_day = {}
+        for item in value:
+            intervals_by_day.setdefault(item["day"], []).append(item)
+
+        for day, intervals in intervals_by_day.items():
+            intervals.sort(key=lambda item: (item["start_time"], item["end_time"]))
+            for previous, current in zip(intervals, intervals[1:]):
+                if current["start_time"] < previous["end_time"]:
+                    raise serializers.ValidationError(
+                        f"Intervalos solapados para {day}: "
+                        f"{previous['start_time']}-{previous['end_time']} y "
+                        f"{current['start_time']}-{current['end_time']}"
+                    )
         return value
 
 

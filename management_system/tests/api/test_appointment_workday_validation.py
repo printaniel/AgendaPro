@@ -124,6 +124,41 @@ class TestAppointmentCreateWorkDayValidation:
         assert response.status_code == 201
         assert Appointment.objects.count() == 1
 
+    def test_appointment_on_second_interval_of_the_day_is_accepted(
+        self, customer_client, professional, service, professionalservice_maker,
+        work_day_maker,
+    ):
+        work_day_maker(professional, "monday", time(9, 0), time(12, 0))
+        work_day_maker(professional, "monday", time(14, 0), time(17, 0))
+        professionalservice_maker(
+            professional, service, price=1, duration=timedelta(hours=1)
+        )
+        start_at = next_weekday_at("monday", 15)
+
+        response = self._create(customer_client, professional, service, start_at)
+
+        assert response.status_code == 201
+        appointment = Appointment.objects.get()
+        assert appointment.start_at == start_at
+        assert appointment.end_at == start_at + timedelta(hours=1)
+
+    def test_appointment_in_gap_between_intervals_is_rejected(
+        self, customer_client, professional, service, professionalservice_maker,
+        work_day_maker,
+    ):
+        work_day_maker(professional, "monday", time(9, 0), time(12, 0))
+        work_day_maker(professional, "monday", time(14, 0), time(17, 0))
+        professionalservice_maker(
+            professional, service, price=1, duration=timedelta(hours=1)
+        )
+        start_at = next_weekday_at("monday", 12, 30)
+
+        response = self._create(customer_client, professional, service, start_at)
+
+        assert response.status_code == 409
+        assert response.data["error"]["code"] == "work_day_conflict"
+        assert Appointment.objects.count() == 0
+
     @pytest.mark.parametrize(
         "hour,minute,second,expected_status",
         [
@@ -333,6 +368,45 @@ class TestAppointmentUpdateWorkDayValidation:
         response = customer_client.patch(url, data={}, format="json")
 
         assert response.status_code == 200
+        appointment.refresh_from_db()
+        assert appointment.start_at == seed_start
+        assert appointment.end_at == seed_start + timedelta(hours=1)
+
+    def test_move_to_second_interval_of_the_day_is_accepted(
+        self, customer_client, professional, customer, service, work_day_maker,
+        appointment_maker,
+    ):
+        work_day_maker(professional, "monday", time(9, 0), time(12, 0))
+        work_day_maker(professional, "monday", time(14, 0), time(17, 0))
+        seed_start = next_weekday_at("monday", 10)
+        appointment = self._seed(
+            appointment_maker, professional, customer, service, seed_start
+        )
+        new_start = seed_start.replace(hour=15, minute=0, second=0)
+
+        response = self._patch(customer_client, appointment, new_start)
+
+        assert response.status_code == 200
+        appointment.refresh_from_db()
+        assert appointment.start_at == new_start
+        assert appointment.end_at == new_start + timedelta(hours=1)
+
+    def test_move_to_gap_between_intervals_is_rejected_and_does_not_change(
+        self, customer_client, professional, customer, service, work_day_maker,
+        appointment_maker,
+    ):
+        work_day_maker(professional, "monday", time(9, 0), time(12, 0))
+        work_day_maker(professional, "monday", time(14, 0), time(17, 0))
+        seed_start = next_weekday_at("monday", 10)
+        appointment = self._seed(
+            appointment_maker, professional, customer, service, seed_start
+        )
+        new_start = seed_start.replace(hour=12, minute=30, second=0)
+
+        response = self._patch(customer_client, appointment, new_start)
+
+        assert response.status_code == 409
+        assert response.data["error"]["code"] == "work_day_conflict"
         appointment.refresh_from_db()
         assert appointment.start_at == seed_start
         assert appointment.end_at == seed_start + timedelta(hours=1)

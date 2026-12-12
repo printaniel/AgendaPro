@@ -1,6 +1,5 @@
 from django.utils import timezone
-from django.db.models import Q
-from ..models import Appointment, DayOfWeek
+from ..models import Appointment, DayOfWeek, WorkDay
 from ..domain.exceptions import WorkDayConflict
 
     # Mapa locale-independiente (strftime("%A") depende del locale del server → bug latente)
@@ -12,8 +11,28 @@ _WEEKDAY_TO_DAY = {
 }
     
 class WorkDayService:
-    
-    
+
+    @staticmethod
+    def validate_appointment_schedule(professional, start_at, end_at):
+        local_start = timezone.localtime(start_at)
+        local_end = timezone.localtime(end_at)
+        day_key = _WEEKDAY_TO_DAY[local_start.weekday()]
+        intervals = WorkDay.objects.filter(professional=professional, day=day_key)
+
+        if not intervals.exists():
+            raise WorkDayConflict("The professional does not work on this day")
+
+        if (
+            local_start.date() != local_end.date()
+            or not intervals.filter(
+                start_time__lte=local_start.time(),
+                end_time__gte=local_end.time(),
+            ).exists()
+        ):
+            raise WorkDayConflict(
+                "The appointment time is outside of the professional's working hours"
+            )
+
     @staticmethod
     def validate_work_day_conflicts(professional, new_work_days):
         """
@@ -31,35 +50,44 @@ class WorkDayService:
         Encuentra conflictos entre los días de trabajo nuevos y las citas futuras del profesional.
         Devuelve una lista de conflictos encontrados.
         """
-        new_work_days_dict = {item["day"]: item for item in new_work_days}
+        intervals_by_day = {}
+        for item in new_work_days:
+            intervals_by_day.setdefault(item["day"], []).append(item)
+
         conflicts = []
 
         future_appointments = Appointment.objects.filter(
             professional=professional,
             start_at__gte=timezone.now(),
-            status__in=["confirmed"],
+            status=Appointment.Status.CONFIRMED,
         )
 
         for appt in future_appointments:
-            # Convertir a la timezone del negocio antes de sacar día/hora.
-            local = timezone.localtime(appt.start_at)
-            day_key = _WEEKDAY_TO_DAY[local.weekday()]
+            local_start = timezone.localtime(appt.start_at)
+            local_end = timezone.localtime(appt.end_at)
+            day_key = _WEEKDAY_TO_DAY[local_start.weekday()]
 
-            slot = new_work_days_dict.get(day_key)
+            intervals = intervals_by_day.get(day_key)
 
-            if slot is None:
+            if not intervals:
                 conflicts.append({
                     "appointment_id": appt.id,
-                    "start_at":       local.isoformat(),
+                    "start_at":       local_start.isoformat(),
                     "reason":         "day_removed",
                 })
                 continue
 
-            # Verificar si la hora cae dentro del intervalo semiabierto [start, end).
-            if not (slot["start_time"] <= local.time() < slot["end_time"]):
+            same_day = local_start.date() == local_end.date()
+            covered = same_day and any(
+                interval["start_time"] <= local_start.time()
+                and local_end.time() <= interval["end_time"]
+                for interval in intervals
+            )
+
+            if not covered:
                 conflicts.append({
                     "appointment_id": appt.id,
-                    "start_at":       local.isoformat(),
+                    "start_at":       local_start.isoformat(),
                     "reason":         "outside_hours",
                 })
 

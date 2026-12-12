@@ -135,10 +135,6 @@ class WorkDay(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(
-                fields=["professional", "day"],
-                name="unique_professional_day",
-            ),
             models.CheckConstraint(
                 condition=models.Q(end_time__gt=models.F("start_time")),
                 name="workday_end_after_start",
