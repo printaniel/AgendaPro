@@ -1,6 +1,7 @@
 from django.urls import path
 from management_system.api.views import (
     appointment_views,
+    availability_views,
     customer_views,
     professional_views,
     professionalservice_views,
@@ -43,6 +44,7 @@ urlpatterns = [
     path('service/<int:pk>/professionalservice-destroy/', professionalservice_views.ProfessionalServiceDestroyView.as_view(),name = 'professionalservice_destroy'),
     # Appointments
     path('appointment/appointment-create/', appointment_views.AppointmentCreateView.as_view(), name = 'appointment_create'),
+    path('appointment/availability/', availability_views.AppointmentAvailabilityView.as_view(), name = 'appointment_availability'),
     path('appointment/appointment-list/', appointment_views.AppointmentListView.as_view(), name = 'appointment_list'),
     path('appointment/<int:pk>/appointment-retrieve/', appointment_views.AppointmentRetrieveView.as_view(), name = 'appointment_retrieve'),
     path('appointment/<int:pk>/appointment-update/',appointment_views.AppointmentUpdateView.as_view(), name = 'appointment_update'),

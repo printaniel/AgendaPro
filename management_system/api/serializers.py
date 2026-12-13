@@ -216,6 +216,21 @@ class WorkDayOutputSerializer(serializers.ModelSerializer):
     class Meta:
         model  = WorkDay
         fields = ["id", "day", "start_time", "end_time"]
+
+
+class AvailabilityQuerySerializer(serializers.Serializer):
+    professional = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.filter(role=User.Role.PROFESSIONAL)
+    )
+    service = serializers.PrimaryKeyRelatedField(queryset=Service.objects.all())
+    date = serializers.DateField()
+
+    def validate_date(self, date):
+        if date < timezone.localdate():
+            raise serializers.ValidationError(
+                "The availability date cannot be in the past"
+            )
+        return date
     
 
 
