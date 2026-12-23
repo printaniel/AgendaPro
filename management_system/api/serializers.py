@@ -212,7 +212,7 @@ class WorkScheduleSerializer(serializers.Serializer):
         return value
 
 
-class WorkDayOutputSerializer(serializers.ModelSerializer):
+class WorkTimeSlotOutputSerializer(serializers.ModelSerializer):
     class Meta:
         model  = WorkTimeSlot
         fields = ["id", "day", "start_time", "end_time"]

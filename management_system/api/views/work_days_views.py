@@ -1,4 +1,4 @@
-from management_system.api.serializers import WorkDayOutputSerializer, WorkScheduleSerializer
+from management_system.api.serializers import WorkScheduleSerializer, WorkTimeSlotOutputSerializer
 from management_system.models import WorkTimeSlot
 from management_system.services.work_days_services import WorkTimeSlotService
 from management_system.api.permissions import IsProfessionalOrAdmin
@@ -14,7 +14,7 @@ class WorkDaysWriteView(APIView):
         serializer = WorkScheduleSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         work_days_data = serializer.validated_data['work_days']
-        WorkTimeSlotService.validate_work_time_slot_conflicts(request.user, work_days_data)
+        WorkTimeSlotService.validate_work_day_conflicts(request.user, work_days_data)
         
         professional = request.user
         
@@ -39,7 +39,7 @@ class WorkDaysListView(APIView):
     def get(self, request):
         professional = request.user
         work_days = WorkTimeSlot.objects.filter(professional=professional)
-        serializer = WorkDayOutputSerializer(work_days, many=True)
+        serializer = WorkTimeSlotOutputSerializer(work_days, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
     
 class WorkDaysListViewForClient(APIView):
@@ -48,5 +48,5 @@ class WorkDaysListViewForClient(APIView):
     
     def get(self, request, professional_id):
         work_days = WorkTimeSlot.objects.filter(professional__id=professional_id)
-        serializer = WorkDayOutputSerializer(work_days, many=True)
+        serializer = WorkTimeSlotOutputSerializer(work_days, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)

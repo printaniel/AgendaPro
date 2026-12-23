@@ -75,10 +75,10 @@ class TestAppointmentCreateWorkDayValidation:
 
     def test_another_professionals_workday_does_not_authorize(
         self, customer_client, professional, service, professionalservice_maker,
-        work_day_maker,
+        work_time_slot_maker,
     ):
         another_professional = ProfessionalFactory()
-        work_day_maker(another_professional, "monday", time(9, 0), time(17, 0))
+        work_time_slot_maker(another_professional, "monday", time(9, 0), time(17, 0))
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)
         )
@@ -92,9 +92,9 @@ class TestAppointmentCreateWorkDayValidation:
 
     def test_appointment_on_working_day_is_accepted(
         self, customer_client, professional, service, professionalservice_maker,
-        work_day_maker,
+        work_time_slot_maker,
     ):
-        work_day_maker(professional, "monday", time(9, 0), time(17, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(17, 0))
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)
         )
@@ -110,10 +110,10 @@ class TestAppointmentCreateWorkDayValidation:
 
     def test_appointment_on_second_working_day_is_accepted(
         self, customer_client, professional, service, professionalservice_maker,
-        work_day_maker,
+        work_time_slot_maker,
     ):
-        work_day_maker(professional, "monday", time(9, 0), time(17, 0))
-        work_day_maker(professional, "wednesday", time(9, 0), time(17, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(17, 0))
+        work_time_slot_maker(professional, "wednesday", time(9, 0), time(17, 0))
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)
         )
@@ -126,10 +126,10 @@ class TestAppointmentCreateWorkDayValidation:
 
     def test_appointment_on_second_interval_of_the_day_is_accepted(
         self, customer_client, professional, service, professionalservice_maker,
-        work_day_maker,
+        work_time_slot_maker,
     ):
-        work_day_maker(professional, "monday", time(9, 0), time(12, 0))
-        work_day_maker(professional, "monday", time(14, 0), time(17, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(12, 0))
+        work_time_slot_maker(professional, "monday", time(14, 0), time(17, 0))
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)
         )
@@ -144,10 +144,10 @@ class TestAppointmentCreateWorkDayValidation:
 
     def test_appointment_in_gap_between_intervals_is_rejected(
         self, customer_client, professional, service, professionalservice_maker,
-        work_day_maker,
+        work_time_slot_maker,
     ):
-        work_day_maker(professional, "monday", time(9, 0), time(12, 0))
-        work_day_maker(professional, "monday", time(14, 0), time(17, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(12, 0))
+        work_time_slot_maker(professional, "monday", time(14, 0), time(17, 0))
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)
         )
@@ -174,9 +174,9 @@ class TestAppointmentCreateWorkDayValidation:
     )
     def test_time_boundaries(
         self, customer_client, professional, service, professionalservice_maker,
-        work_day_maker, hour, minute, second, expected_status,
+        work_time_slot_maker, hour, minute, second, expected_status,
     ):
-        work_day_maker(professional, "monday", time(9, 0), time(17, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(17, 0))
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)
         )
@@ -195,9 +195,9 @@ class TestAppointmentCreateWorkDayValidation:
 
     def test_appointment_covering_the_whole_workday_is_accepted(
         self, customer_client, professional, service, professionalservice_maker,
-        work_day_maker,
+        work_time_slot_maker,
     ):
-        work_day_maker(professional, "monday", time(9, 0), time(17, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(17, 0))
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=8)
         )
@@ -212,9 +212,9 @@ class TestAppointmentCreateWorkDayValidation:
 
     def test_appointment_crossing_midnight_is_rejected(
         self, customer_client, professional, service, professionalservice_maker,
-        work_day_maker,
+        work_time_slot_maker,
     ):
-        work_day_maker(professional, "monday", time(0, 0), time(23, 59))
+        work_time_slot_maker(professional, "monday", time(0, 0), time(23, 59))
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)
         )
@@ -228,9 +228,9 @@ class TestAppointmentCreateWorkDayValidation:
 
     def test_overlap_on_valid_workday_raises_appointment_conflict(
         self, customer_client, professional, customer, service,
-        professionalservice_maker, work_day_maker, appointment_maker,
+        professionalservice_maker, work_time_slot_maker, appointment_maker,
     ):
-        work_day_maker(professional, "monday", time(9, 0), time(17, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(17, 0))
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)
         )
@@ -250,9 +250,9 @@ class TestAppointmentCreateWorkDayValidation:
         assert response.data["error"]["code"] == "appointment_conflict"
 
     def test_professional_does_not_offer_service_is_rejected_before_workday(
-        self, customer_client, professional, service, work_day_maker
+        self, customer_client, professional, service, work_time_slot_maker
     ):
-        work_day_maker(professional, "monday", time(9, 0), time(17, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(17, 0))
         start_at = next_weekday_at("monday", 10)
 
         response = self._create(customer_client, professional, service, start_at)
@@ -266,8 +266,8 @@ class TestAppointmentCreateWorkDayValidation:
 class TestAppointmentUpdateWorkDayValidation:
 
     @pytest.fixture
-    def workday(self, work_day_maker, professional):
-        return work_day_maker(professional, "monday", time(9, 0), time(17, 0))
+    def workday(self, work_time_slot_maker, professional):
+        return work_time_slot_maker(professional, "monday", time(9, 0), time(17, 0))
 
     def _seed(
         self, appointment_maker, professional, customer, service, start_at,
@@ -338,10 +338,10 @@ class TestAppointmentUpdateWorkDayValidation:
 
     def test_move_is_not_authorized_by_another_professionals_workday(
         self, customer_client, professional, customer, service, appointment_maker,
-        work_day_maker,
+        work_time_slot_maker,
     ):
         another_professional = ProfessionalFactory()
-        work_day_maker(another_professional, "monday", time(9, 0), time(17, 0))
+        work_time_slot_maker(another_professional, "monday", time(9, 0), time(17, 0))
         seed_start = next_weekday_at("monday", 10)
         appointment = self._seed(
             appointment_maker, professional, customer, service, seed_start
@@ -373,11 +373,11 @@ class TestAppointmentUpdateWorkDayValidation:
         assert appointment.end_at == seed_start + timedelta(hours=1)
 
     def test_move_to_second_interval_of_the_day_is_accepted(
-        self, customer_client, professional, customer, service, work_day_maker,
+        self, customer_client, professional, customer, service, work_time_slot_maker,
         appointment_maker,
     ):
-        work_day_maker(professional, "monday", time(9, 0), time(12, 0))
-        work_day_maker(professional, "monday", time(14, 0), time(17, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(12, 0))
+        work_time_slot_maker(professional, "monday", time(14, 0), time(17, 0))
         seed_start = next_weekday_at("monday", 10)
         appointment = self._seed(
             appointment_maker, professional, customer, service, seed_start
@@ -392,11 +392,11 @@ class TestAppointmentUpdateWorkDayValidation:
         assert appointment.end_at == new_start + timedelta(hours=1)
 
     def test_move_to_gap_between_intervals_is_rejected_and_does_not_change(
-        self, customer_client, professional, customer, service, work_day_maker,
+        self, customer_client, professional, customer, service, work_time_slot_maker,
         appointment_maker,
     ):
-        work_day_maker(professional, "monday", time(9, 0), time(12, 0))
-        work_day_maker(professional, "monday", time(14, 0), time(17, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(12, 0))
+        work_time_slot_maker(professional, "monday", time(14, 0), time(17, 0))
         seed_start = next_weekday_at("monday", 10)
         appointment = self._seed(
             appointment_maker, professional, customer, service, seed_start
@@ -465,10 +465,10 @@ class TestAppointmentUpdateWorkDayValidation:
         assert appointment.end_at == new_start + timedelta(hours=8)
 
     def test_edit_crossing_midnight_is_rejected(
-        self, customer_client, professional, customer, service, work_day_maker,
+        self, customer_client, professional, customer, service, work_time_slot_maker,
         appointment_maker,
     ):
-        work_day_maker(professional, "monday", time(0, 0), time(23, 59))
+        work_time_slot_maker(professional, "monday", time(0, 0), time(23, 59))
         seed_start = next_weekday_at("monday", 10)
         appointment = self._seed(
             appointment_maker, professional, customer, service, seed_start
