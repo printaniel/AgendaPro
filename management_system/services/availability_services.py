@@ -3,7 +3,7 @@ from datetime import datetime, time, timedelta
 from django.utils import timezone
 
 from management_system.domain.exceptions import ProfessionalDoesNotOfferService
-from management_system.models import Appointment, DayOfWeek, ProfessionalService, WorkDay
+from management_system.models import Appointment, DayOfWeek, ProfessionalService, WorkTimeSlot
 
 
 WEEKDAYS = [
@@ -31,7 +31,7 @@ class AvailabilityService:
 
         duration = professional_service.duration
         day_key = WEEKDAYS[on_date.weekday()]
-        intervals = WorkDay.objects.filter(
+        intervals = WorkTimeSlot.objects.filter(
             professional=professional,
             day=day_key,
         ).order_by("start_time")

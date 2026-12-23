@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from management_system.models import User, Service, ProfessionalService, Appointment, User , WorkDay, DayOfWeek
+from management_system.models import User, Service, ProfessionalService, Appointment, User , WorkTimeSlot, DayOfWeek
 from django.utils import timezone
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -212,9 +212,9 @@ class WorkScheduleSerializer(serializers.Serializer):
         return value
 
 
-class WorkDayOutputSerializer(serializers.ModelSerializer):
+class WorkTimeSlotOutputSerializer(serializers.ModelSerializer):
     class Meta:
-        model  = WorkDay
+        model  = WorkTimeSlot
         fields = ["id", "day", "start_time", "end_time"]
 
 

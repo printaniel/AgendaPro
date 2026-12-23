@@ -124,13 +124,13 @@ class TestAppointmentAvailability:
 
     def test_multiple_intervals_generate_slots_for_each_interval(
         self, customer_client, url, professional, service, professionalservice_maker,
-        work_day_maker,
+        work_time_slot_maker,
     ):
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)
         )
-        work_day_maker(professional, "monday", time(9, 0), time(12, 0))
-        work_day_maker(professional, "monday", time(14, 0), time(16, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(12, 0))
+        work_time_slot_maker(professional, "monday", time(14, 0), time(16, 0))
         on_date = next_weekday_date("monday")
 
         response = self._post(customer_client, url, professional, service, on_date)
@@ -146,12 +146,12 @@ class TestAppointmentAvailability:
 
     def test_response_is_a_direct_list_of_slots(
         self, customer_client, url, professional, service, professionalservice_maker,
-        work_day_maker,
+        work_time_slot_maker,
     ):
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)
         )
-        work_day_maker(professional, "monday", time(9, 0), time(10, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(10, 0))
         on_date = next_weekday_date("monday")
 
         response = self._post(customer_client, url, professional, service, on_date)
@@ -162,12 +162,12 @@ class TestAppointmentAvailability:
 
     def test_slots_respect_service_duration_with_minutes(
         self, customer_client, url, professional, service, professionalservice_maker,
-        work_day_maker,
+        work_time_slot_maker,
     ):
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(minutes=45)
         )
-        work_day_maker(professional, "monday", time(9, 0), time(10, 30))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(10, 30))
         on_date = next_weekday_date("monday")
 
         response = self._post(customer_client, url, professional, service, on_date)
@@ -180,12 +180,12 @@ class TestAppointmentAvailability:
 
     def test_confirmed_appointment_blocks_overlapping_slots(
         self, customer_client, url, professional, customer, service,
-        professionalservice_maker, work_day_maker, appointment_maker,
+        professionalservice_maker, work_time_slot_maker, appointment_maker,
     ):
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)
         )
-        work_day_maker(professional, "monday", time(9, 0), time(12, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(12, 0))
         on_date = next_weekday_date("monday")
         start_at = timezone.make_aware(
             datetime.combine(on_date, time(10, 0)),
@@ -209,12 +209,12 @@ class TestAppointmentAvailability:
 
     def test_cancelled_appointment_does_not_block_slots(
         self, customer_client, url, professional, customer, service,
-        professionalservice_maker, work_day_maker, appointment_maker,
+        professionalservice_maker, work_time_slot_maker, appointment_maker,
     ):
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)
         )
-        work_day_maker(professional, "monday", time(9, 0), time(12, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(12, 0))
         on_date = next_weekday_date("monday")
         start_at = timezone.make_aware(
             datetime.combine(on_date, time(10, 0)),
@@ -241,12 +241,12 @@ class TestAppointmentAvailability:
 
     def test_other_professional_appointment_does_not_block_slots(
         self, customer_client, url, professional, customer, service,
-        professionalservice_maker, work_day_maker, appointment_maker,
+        professionalservice_maker, work_time_slot_maker, appointment_maker,
     ):
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)
         )
-        work_day_maker(professional, "monday", time(9, 0), time(12, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(12, 0))
         on_date = next_weekday_date("monday")
         start_at = timezone.make_aware(
             datetime.combine(on_date, time(10, 0)),
@@ -271,14 +271,14 @@ class TestAppointmentAvailability:
 
     def test_today_excludes_slots_that_already_started(
         self, customer_client, url, professional, service, professionalservice_maker,
-        work_day_maker, monkeypatch,
+        work_time_slot_maker, monkeypatch,
     ):
         fixed_now = datetime(2026, 6, 15, 10, 15, tzinfo=dt_timezone.utc)
         monkeypatch.setattr(timezone, "now", lambda: fixed_now)
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)
         )
-        work_day_maker(professional, "monday", time(9, 0), time(12, 0))
+        work_time_slot_maker(professional, "monday", time(9, 0), time(12, 0))
         on_date = date(2026, 6, 15)
 
         response = self._post(customer_client, url, professional, service, on_date)

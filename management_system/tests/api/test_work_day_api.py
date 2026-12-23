@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from management_system.models import WorkDay
+from management_system.models import WorkTimeSlot
 
 
 WEEKDAYS = [
@@ -58,7 +58,7 @@ class TestWorkDayScheduleValidation:
         response = self._post(professional_client, create_url, payload)
 
         assert response.status_code == 201
-        assert WorkDay.objects.filter(professional=professional, day="monday").count() == 2
+        assert WorkTimeSlot.objects.filter(professional=professional, day="monday").count() == 2
 
         response = professional_client.get(list_url)
         assert response.status_code == 200
@@ -75,7 +75,7 @@ class TestWorkDayScheduleValidation:
         response = self._post(professional_client, create_url, payload)
 
         assert response.status_code == 400
-        assert WorkDay.objects.filter(professional=professional).count() == 0
+        assert WorkTimeSlot.objects.filter(professional=professional).count() == 0
 
     def test_adjacent_intervals_same_day_are_accepted(
         self, professional_client, professional, create_url
@@ -88,7 +88,7 @@ class TestWorkDayScheduleValidation:
         response = self._post(professional_client, create_url, payload)
 
         assert response.status_code == 201
-        assert WorkDay.objects.filter(professional=professional, day="monday").count() == 2
+        assert WorkTimeSlot.objects.filter(professional=professional, day="monday").count() == 2
 
     def test_appointment_day_removed_is_rejected(
         self, professional_client, professional, customer, service,
@@ -170,4 +170,4 @@ class TestWorkDayScheduleValidation:
         response = self._post(professional_client, create_url, payload)
 
         assert response.status_code == 201
-        assert WorkDay.objects.filter(professional=professional, day="monday").count() == 2
+        assert WorkTimeSlot.objects.filter(professional=professional, day="monday").count() == 2

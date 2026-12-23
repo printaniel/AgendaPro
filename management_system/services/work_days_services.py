@@ -1,5 +1,5 @@
 from django.utils import timezone
-from ..models import Appointment, DayOfWeek, WorkDay
+from ..models import Appointment, DayOfWeek, WorkTimeSlot
 from ..domain.exceptions import WorkDayConflict
 
     # Mapa locale-independiente (strftime("%A") depende del locale del server → bug latente)
@@ -10,14 +10,14 @@ _WEEKDAY_TO_DAY = {
         6: DayOfWeek.SUNDAY,
 }
     
-class WorkDayService:
+class WorkTimeSlotService:
 
     @staticmethod
     def validate_appointment_schedule(professional, start_at, end_at):
         local_start = timezone.localtime(start_at)
         local_end = timezone.localtime(end_at)
         day_key = _WEEKDAY_TO_DAY[local_start.weekday()]
-        intervals = WorkDay.objects.filter(professional=professional, day=day_key)
+        intervals = WorkTimeSlot.objects.filter(professional=professional, day=day_key)
 
         if not intervals.exists():
             raise WorkDayConflict("The professional does not work on this day")
@@ -40,7 +40,7 @@ class WorkDayService:
         Devuelve una lista de conflictos encontrados.
         """
         
-        conflicts = WorkDayService.find_conflicts(professional, new_work_days)
+        conflicts = WorkTimeSlotService.find_conflicts(professional, new_work_days)
         if conflicts:
             raise WorkDayConflict(conflicts)
 

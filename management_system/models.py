@@ -123,7 +123,7 @@ class DayOfWeek(models.TextChoices):
     SUNDAY    = "sunday",    "Sunday"
 
 
-class WorkDay(models.Model):
+class WorkTimeSlot(models.Model):
     professional = models.ForeignKey(
         "User",
         related_name="work_days",
@@ -137,7 +137,7 @@ class WorkDay(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(end_time__gt=models.F("start_time")),
-                name="workday_end_after_start",
+                name="worktimeslot_end_after_start",
             ),
         ]
     

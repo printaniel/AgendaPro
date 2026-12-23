@@ -1,7 +1,7 @@
 import pytest
 from django.urls import reverse
 from datetime import timedelta, datetime, time
-from management_system.models import Appointment, ProfessionalService, WorkDay
+from management_system.models import Appointment, ProfessionalService, WorkTimeSlot
 from management_system.tests.factories import ProfessionalFactory, CustomerFactory, AppointmentFactory, ServiceFactory
 from management_system.api.command_builders import build_create_appointment_command
 from management_system.services.appointments_services import AppointmentService
@@ -32,7 +32,7 @@ def future_midday(days_ahead: int = 1, hour: int = 10):
 
 def full_workday(professional, moment, start_hour: int = 9, end_hour: int = 17):
     local = timezone.localtime(moment)
-    return WorkDay.objects.create(
+    return WorkTimeSlot.objects.create(
         professional=professional,
         day=WEEKDAYS[local.weekday()],
         start_time=time(start_hour, 0),
@@ -362,14 +362,14 @@ class TestAppointmentRetrieveView:
 class TestAppointmentUpdateView:
     
     @pytest.fixture(autouse= True)
-    def setup(self, appointment, work_day_maker):
+    def setup(self, appointment, work_time_slot_maker):
         self.appointment = appointment
         seed_start = future_midday(hour=10)
         self.appointment.start_at = seed_start
         self.appointment.end_at = seed_start + self.appointment.duration
         self.appointment.save()
         local = timezone.localtime(seed_start)
-        work_day_maker(
+        work_time_slot_maker(
             self.appointment.professional,
             WEEKDAYS[local.weekday()],
             time(9, 0),
