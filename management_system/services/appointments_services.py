@@ -1,7 +1,7 @@
 import management_system
 from management_system.models import Appointment
 from management_system.models import Service, User, ProfessionalService
-from management_system.services.work_days_services import WorkDayService
+from management_system.services.work_days_services import WorkTimeSlotService
 from management_system.domain.exceptions import (
     ProfessionalDoesNotOfferService,
     EntityNotFound,
@@ -39,7 +39,7 @@ class AppointmentService:
             ).exists():
                 raise AppointmentConflict()
 
-            WorkDayService.validate_appointment_schedule(
+            WorkTimeSlotService.validate_appointment_schedule(
                 cmd.professional,
                 cmd.start_at,
                 end_at,
@@ -64,7 +64,7 @@ class AppointmentService:
         if new_start_at:
             appointment.start_at = new_start_at
             appointment.end_at = new_start_at + appointment.duration
-        WorkDayService.validate_appointment_schedule(
+        WorkTimeSlotService.validate_appointment_schedule(
             appointment.professional,
             appointment.start_at,
             appointment.end_at,
