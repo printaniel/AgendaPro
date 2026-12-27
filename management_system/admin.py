@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from .models import (
     User, ProfessionalProfile, CustomerProfile, Service,
-    ProfessionalService, Appointment, WorkTimeSlot
+    ProfessionalService, Appointment, ProfessionalBlockedTime, WorkTimeSlot
 )
 
 
@@ -26,5 +26,6 @@ admin.site.register([
     Service,
     ProfessionalService,
     Appointment,
+    ProfessionalBlockedTime,
     WorkTimeSlot,
 ])

@@ -1,8 +1,8 @@
 import factory
 from factory.django import DjangoModelFactory
-from management_system.models import (User, Service, Appointment)
+from management_system.models import (User, Service, Appointment, ProfessionalBlockedTime)
 from django.utils import timezone
-from datetime import timedelta
+from datetime import time, timedelta
 from factory import SubFactory
 
 DEFAULT_PASSWORD = 'hesoyam2'
@@ -51,4 +51,14 @@ class AppointmentFactory(DjangoModelFactory):
     duration = timedelta(hours = 1)
     start_at = timezone.now() + timedelta(hours = 1)
     end_at = start_at + duration
+
+
+class ProfessionalBlockedTimeFactory(DjangoModelFactory):
+    class Meta:
+        model = ProfessionalBlockedTime
+
+    professional = SubFactory(ProfessionalFactory)
+    date = factory.LazyFunction(lambda: timezone.localdate() + timedelta(days=7))
+    start_time = time(10, 0)
+    end_time = time(11, 0)
     

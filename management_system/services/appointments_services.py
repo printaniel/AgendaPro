@@ -1,6 +1,7 @@
 import management_system
 from management_system.models import Appointment
 from management_system.models import Service, User, ProfessionalService
+from management_system.services.blocked_times_services import BlockedTimeService
 from management_system.services.work_days_services import WorkTimeSlotService
 from management_system.domain.exceptions import (
     ProfessionalDoesNotOfferService,
@@ -45,6 +46,12 @@ class AppointmentService:
                 end_at,
             )
 
+            BlockedTimeService.ensure_appointment_not_blocked(
+                cmd.professional,
+                cmd.start_at,
+                end_at,
+            )
+
             return Appointment.objects.create(
                 customer=cmd.customer,
                 professional=cmd.professional,
@@ -61,10 +68,16 @@ class AppointmentService:
     @transaction.atomic
     def edit_appointment(appointment: Appointment, new_start_at: datetime, user: User):
         AppointmentService._validate_customer_professional_role(user)
+        User.objects.select_for_update().get(id=appointment.professional.id)
         if new_start_at:
             appointment.start_at = new_start_at
             appointment.end_at = new_start_at + appointment.duration
         WorkTimeSlotService.validate_appointment_schedule(
+            appointment.professional,
+            appointment.start_at,
+            appointment.end_at,
+        )
+        BlockedTimeService.ensure_appointment_not_blocked(
             appointment.professional,
             appointment.start_at,
             appointment.end_at,
@@ -102,14 +115,12 @@ class AppointmentService:
             raise ProfessionalDoesNotOfferService
         
     def _validate_recerved_date(appointment: Appointment):
-        with transaction.atomic():
-            User.objects.select_for_update().get(id=appointment.professional.id)
-            if Appointment.objects.filter(
-                professional=appointment.professional,
-                status=Appointment.Status.CONFIRMED,
-                start_at__lt=appointment.end_at,
-                end_at__gt=appointment.start_at,
-                ).exclude(id = appointment.id).exists():
-                    raise AppointmentConflict()
+        if Appointment.objects.filter(
+            professional=appointment.professional,
+            status=Appointment.Status.CONFIRMED,
+            start_at__lt=appointment.end_at,
+            end_at__gt=appointment.start_at,
+            ).exclude(id = appointment.id).exists():
+                raise AppointmentConflict()
                 
         
