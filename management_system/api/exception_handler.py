@@ -4,6 +4,12 @@ from rest_framework.views import set_rollback
 
 from management_system.domain.exceptions import (
     AppointmentConflict,
+    BlockedTimeAlreadyStarted,
+    BlockedTimeConflict,
+    BlockedTimeDayFullyBlocked,
+    BlockedTimeInvalidInterval,
+    BlockedTimeOverlap,
+    BlockedTimePastDate,
     DomainException,
     EntityNotFound,
     InvalidRole,
@@ -18,6 +24,12 @@ HTTP_STATUS_BY_ERROR = {
     ProfessionalDoesNotOfferService: 400,
     InvalidRole: 403,
     WorkDayConflict: 409,
+    BlockedTimePastDate: 400,
+    BlockedTimeAlreadyStarted: 400,
+    BlockedTimeInvalidInterval: 400,
+    BlockedTimeOverlap: 409,
+    BlockedTimeDayFullyBlocked: 409,
+    BlockedTimeConflict: 409,
 }
 
 

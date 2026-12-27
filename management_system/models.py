@@ -1,5 +1,9 @@
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import DateTimeRangeField, RangeOperators
 from django.db import models
 from django.contrib.auth.models import AbstractUser, UserManager as DjangoUserManager
+from django.db.models import F, Func, Value
+from django.db.models.expressions import ExpressionWrapper
 
 
 class UserQuerySet(models.QuerySet):
@@ -126,7 +130,7 @@ class DayOfWeek(models.TextChoices):
 class WorkTimeSlot(models.Model):
     professional = models.ForeignKey(
         "User",
-        related_name="work_days",
+        related_name="work_time_slots",
         on_delete=models.CASCADE,
     )
     day        = models.CharField(max_length=9, choices=DayOfWeek.choices)
@@ -143,3 +147,51 @@ class WorkTimeSlot(models.Model):
     
     def __str__(self):
         return f"{self.professional.username} - {self.day} - {self.start_time} to {self.end_time}"
+
+
+class ProfessionalBlockedTime(models.Model):
+    professional = models.ForeignKey(
+        "User",
+        related_name="blocked_times",
+        on_delete=models.CASCADE,
+    )
+    date = models.DateField()
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end_time__gt=models.F("start_time")),
+                name="professionalblockedtime_end_after_start",
+            ),
+            ExclusionConstraint(
+                name="exclude_overlapping_professional_blocked_times",
+                expressions=[
+                    ("professional", RangeOperators.EQUAL),
+                    ("date", RangeOperators.EQUAL),
+                    (
+                        Func(
+                            ExpressionWrapper(
+                                F("date") + F("start_time"),
+                                output_field=models.DateTimeField(),
+                            ),
+                            ExpressionWrapper(
+                                F("date") + F("end_time"),
+                                output_field=models.DateTimeField(),
+                            ),
+                            Value("[)", output_field=models.CharField()),
+                            function="tsrange",
+                            output_field=DateTimeRangeField(),
+                        ),
+                        RangeOperators.OVERLAPS,
+                    ),
+                ],
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.professional.username} - {self.date} "
+            f"{self.start_time} to {self.end_time}"
+        )

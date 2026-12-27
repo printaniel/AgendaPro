@@ -33,5 +33,35 @@ class WorkDayConflict(DomainException):
     default_message = 'The work days have conflicts with existing appointments'
     def __init__(self, conflicts, message = default_message):
         self.conflicts = conflicts
-        super().__init__(self.default_message)
+        super().__init__(message)
+
+
+class BlockedTimePastDate(DomainException):
+    code = 'blocked_time_past_date'
+    default_message = 'The blocked time date cannot be in the past'
+
+
+class BlockedTimeAlreadyStarted(DomainException):
+    code = 'blocked_time_already_started'
+    default_message = 'The blocked time interval must be completely in the future'
+
+
+class BlockedTimeInvalidInterval(DomainException):
+    code = 'blocked_time_invalid_interval'
+    default_message = 'The blocked time end must be strictly after its start'
+
+
+class BlockedTimeOverlap(DomainException):
+    code = 'blocked_time_overlap'
+    default_message = 'The blocked time overlaps another blocked time'
+
+
+class BlockedTimeDayFullyBlocked(DomainException):
+    code = 'blocked_time_day_fully_blocked'
+    default_message = 'The professional availability for this date is already fully blocked'
+
+
+class BlockedTimeConflict(DomainException):
+    code = 'blocked_time_conflict'
+    default_message = 'The appointment overlaps a professional blocked time'
 

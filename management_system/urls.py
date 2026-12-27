@@ -2,6 +2,7 @@ from django.urls import path
 from management_system.api.views import (
     appointment_views,
     availability_views,
+    blocked_times_views,
     customer_views,
     professional_views,
     professionalservice_views,
@@ -53,5 +54,9 @@ urlpatterns = [
     path('workday/workday-list/', work_days_views.WorkDaysListView.as_view(), name = 'workday_list'),
     path('workday/workday-create/', work_days_views.WorkDaysWriteView.as_view(), name = 'workday_create'),
     path('workday/<int:professional_id>/workday-list-for-client/', work_days_views.WorkDaysListViewForClient.as_view(), name = 'workday_list_for_client'),
-    
+    # Blocked times
+    path('blocked-time/blocked-time-list/', blocked_times_views.BlockedTimeListView.as_view(), name = 'blocked_time_list'),
+    path('blocked-time/blocked-time-create/', blocked_times_views.BlockedTimeCreateView.as_view(), name = 'blocked_time_create'),
+    path('blocked-time/<int:pk>/blocked-time-update/', blocked_times_views.BlockedTimeUpdateView.as_view(), name = 'blocked_time_update'),
+    path('blocked-time/<int:pk>/blocked-time-delete/', blocked_times_views.BlockedTimeDeleteView.as_view(), name = 'blocked_time_delete'),
 ]

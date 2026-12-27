@@ -3,7 +3,13 @@ from datetime import datetime, time, timedelta
 from django.utils import timezone
 
 from management_system.domain.exceptions import ProfessionalDoesNotOfferService
-from management_system.models import Appointment, DayOfWeek, ProfessionalService, WorkTimeSlot
+from management_system.models import (
+    Appointment,
+    DayOfWeek,
+    ProfessionalBlockedTime,
+    ProfessionalService,
+    WorkTimeSlot,
+)
 
 
 WEEKDAYS = [
@@ -48,26 +54,52 @@ class AvailabilityService:
                 start_at__lt=day_end,
                 end_at__gt=day_start,
             )
+            blocked_times = ProfessionalBlockedTime.objects.filter(
+                professional=professional,
+                date=on_date,
+            )
             now = timezone.now()
 
             for interval in intervals:
-                cursor = datetime.combine(on_date, interval.start_time)
-                interval_end = datetime.combine(on_date, interval.end_time)
+                free_segments = [(interval.start_time, interval.end_time)]
+                for blocked in blocked_times:
+                    free_segments = AvailabilityService._subtract_block(
+                        free_segments,
+                        blocked.start_time,
+                        blocked.end_time,
+                    )
 
-                while cursor + duration <= interval_end:
-                    start_at = timezone.make_aware(cursor, tz)
-                    end_at = start_at + duration
+                for free_start, free_end in free_segments:
+                    cursor = datetime.combine(on_date, free_start)
+                    interval_end = datetime.combine(on_date, free_end)
 
-                    if start_at >= now and not any(
-                        appointment.start_at < end_at
-                        and appointment.end_at > start_at
-                        for appointment in appointments
-                    ):
-                        slots.append({
-                            "start_time": start_at.strftime("%H:%M"),
-                            "end_time": end_at.strftime("%H:%M"),
-                        })
+                    while cursor + duration <= interval_end:
+                        start_at = timezone.make_aware(cursor, tz)
+                        end_at = start_at + duration
 
-                    cursor += duration
+                        if start_at >= now and not any(
+                            appointment.start_at < end_at
+                            and appointment.end_at > start_at
+                            for appointment in appointments
+                        ):
+                            slots.append({
+                                "start_time": start_at.strftime("%H:%M"),
+                                "end_time": end_at.strftime("%H:%M"),
+                            })
+
+                        cursor += duration
 
         return slots
+
+    @staticmethod
+    def _subtract_block(segments, block_start, block_end):
+        result = []
+        for start, end in segments:
+            if block_end <= start or block_start >= end:
+                result.append((start, end))
+                continue
+            if start < block_start:
+                result.append((start, block_start))
+            if block_end < end:
+                result.append((block_end, end))
+        return result

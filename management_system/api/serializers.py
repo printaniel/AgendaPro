@@ -1,5 +1,13 @@
 from rest_framework import serializers
-from management_system.models import User, Service, ProfessionalService, Appointment, User , WorkTimeSlot, DayOfWeek
+from management_system.models import (
+    User,
+    Service,
+    ProfessionalService,
+    Appointment,
+    ProfessionalBlockedTime,
+    WorkTimeSlot,
+    DayOfWeek,
+)
 from django.utils import timezone
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -231,6 +239,29 @@ class AvailabilityQuerySerializer(serializers.Serializer):
                 "The availability date cannot be in the past"
             )
         return date
+
+
+class BlockedTimeCreateSerializer(serializers.Serializer):
+    date = serializers.DateField()
+    start_time = serializers.TimeField()
+    end_time = serializers.TimeField()
+    professional = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.filter(role=User.Role.PROFESSIONAL),
+        required=False,
+        write_only=True,
+    )
+
+
+class BlockedTimeUpdateSerializer(serializers.Serializer):
+    date = serializers.DateField(required=False)
+    start_time = serializers.TimeField(required=False)
+    end_time = serializers.TimeField(required=False)
+
+
+class BlockedTimeOutputSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProfessionalBlockedTime
+        fields = ["id", "date", "start_time", "end_time"]
     
 
 
