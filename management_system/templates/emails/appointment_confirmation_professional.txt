@@ -1,0 +1,9 @@
+Hello {{ professional_name }},
+
+A new appointment has been scheduled in your agenda.
+
+Customer: {{ customer_name }}
+Service: {{ service_name }}
+Date: {{ start_at|date:"F j, Y" }}
+Start time: {{ start_at|date:"H:i" }}
+End time: {{ end_at|date:"H:i" }}

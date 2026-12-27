@@ -3,6 +3,7 @@ from management_system.models import Appointment
 from management_system.models import Service, User, ProfessionalService
 from management_system.services.blocked_times_services import BlockedTimeService
 from management_system.services.work_days_services import WorkTimeSlotService
+from management_system.services.email_services import send_appointment_confirmation
 from management_system.domain.exceptions import (
     ProfessionalDoesNotOfferService,
     EntityNotFound,
@@ -52,7 +53,7 @@ class AppointmentService:
                 end_at,
             )
 
-            return Appointment.objects.create(
+            appointment = Appointment.objects.create(
                 customer=cmd.customer,
                 professional=cmd.professional,
                 service=cmd.service,
@@ -62,6 +63,10 @@ class AppointmentService:
                 price=professional_service.price,
                 status=Appointment.Status.CONFIRMED,
             )
+            transaction.on_commit(
+                lambda: send_appointment_confirmation(appointment)
+            )
+            return appointment
     
     
     @staticmethod 

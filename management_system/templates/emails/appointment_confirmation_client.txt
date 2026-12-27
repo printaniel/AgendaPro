@@ -1,0 +1,11 @@
+Hello {{ customer_name }},
+
+Your appointment has been confirmed.
+
+Professional: {{ professional_name }}
+Service: {{ service_name }}
+Date: {{ start_at|date:"F j, Y" }}
+Start time: {{ start_at|date:"H:i" }}
+End time: {{ end_at|date:"H:i" }}
+
+Thank you for booking with AgendaPro.

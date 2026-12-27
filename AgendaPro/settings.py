@@ -136,6 +136,8 @@ MAILERS = {
     },
 }
 
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'no-reply@agendapro.local')
+
 AUTH_USER_MODEL = 'management_system.User'
 
 REST_FRAMEWORK  = {
