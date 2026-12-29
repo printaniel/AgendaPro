@@ -424,6 +424,8 @@ class TestAppointmentUpdateView:
         
         appointment1.professional = appointment0.professional
         appointment1.start_at = base + timedelta(hours = 4) # Comienza mucho despues de la cita anterior, evitando que se solapen
+        appointment1.end_at = appointment1.start_at + appointment1.duration
+        appointment1.save()
         
         ProfessionalService.objects.create(professional = appointment0.professional, service = appointment0.service, price = 1, duration = timedelta(hours = 1))
         ProfessionalService.objects.create(professional = appointment0.professional, service = service, price = 1, duration = timedelta(hours = 1) )
@@ -442,6 +444,8 @@ class TestAppointmentUpdateView:
         
         appointment1.professional = appointment0.professional
         appointment1.start_at = base + timedelta(hours = 4) # Comienza mucho despues de la cita anterior, evitando que se solapen
+        appointment1.end_at = appointment1.start_at + appointment1.duration
+        appointment1.save()
         
         ProfessionalService.objects.create(professional = appointment0.professional, service = appointment0.service, price = 1, duration = timedelta(hours = 1))
         ProfessionalService.objects.create(professional = appointment0.professional, service = appointment1.service, price = 1, duration = timedelta(minutes = 20) )
@@ -460,6 +464,7 @@ class TestAppointmentUpdateView:
         appointment1.professional = appointment0.professional
         appointment1.start_at = base + timedelta(hours = 4) # Comienza mucho despues de la cita anterior, evitando que se solapen
         appointment1.end_at = appointment1.start_at + appointment1.duration
+        appointment1.save()
         
         ProfessionalService.objects.create(professional = appointment0.professional, service = appointment0.service, price = 1, duration = timedelta(hours = 1))
         ProfessionalService.objects.create(professional = appointment0.professional, service = appointment1.service, price = 1, duration = timedelta(minutes = 1) )

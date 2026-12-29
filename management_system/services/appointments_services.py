@@ -74,6 +74,9 @@ class AppointmentService:
     def edit_appointment(appointment: Appointment, new_start_at: datetime, user: User):
         AppointmentService._validate_customer_professional_role(user)
         User.objects.select_for_update().get(id=appointment.professional.id)
+        appointment.refresh_from_db()
+        if appointment.status != Appointment.Status.CONFIRMED:
+            raise EntityNotFound('not cancelled appointment', appointment.id)
         if new_start_at:
             appointment.start_at = new_start_at
             appointment.end_at = new_start_at + appointment.duration
@@ -95,6 +98,10 @@ class AppointmentService:
     @staticmethod
     @transaction.atomic
     def cancel_appointment(appointment: Appointment, now = None):     
+        User.objects.select_for_update().get(id=appointment.professional_id)
+        appointment.refresh_from_db()
+        if appointment.status != Appointment.Status.CONFIRMED:
+            raise EntityNotFound('not cancelled appointment', appointment.id)
         now = now or timezone.now()
         late_cancelled = appointment.start_at - now < LATE_CANCELLED_TIME
         if late_cancelled: 
