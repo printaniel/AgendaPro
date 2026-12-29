@@ -1,5 +1,6 @@
+from django.db import transaction
 from django.utils import timezone
-from ..models import Appointment, DayOfWeek, WorkTimeSlot
+from ..models import Appointment, DayOfWeek, User, WorkTimeSlot
 from ..domain.exceptions import WorkDayConflict
 
     # Mapa locale-independiente (strftime("%A") depende del locale del server → bug latente)
@@ -11,6 +12,22 @@ _WEEKDAY_TO_DAY = {
 }
     
 class WorkTimeSlotService:
+
+    @staticmethod
+    def replace_work_days(professional, new_work_days):
+        with transaction.atomic():
+            User.objects.select_for_update().get(pk=professional.pk)
+            WorkTimeSlotService.validate_work_day_conflicts(
+                professional, new_work_days
+            )
+            WorkTimeSlot.objects.filter(professional=professional).delete()
+            for work_day_data in new_work_days:
+                WorkTimeSlot.objects.create(
+                    professional=professional,
+                    day=work_day_data['day'],
+                    start_time=work_day_data['start_time'],
+                    end_time=work_day_data['end_time'],
+                )
 
     @staticmethod
     def validate_appointment_schedule(professional, start_at, end_at):

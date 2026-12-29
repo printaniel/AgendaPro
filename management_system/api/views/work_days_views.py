@@ -14,22 +14,7 @@ class WorkDaysWriteView(APIView):
         serializer = WorkScheduleSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         work_days_data = serializer.validated_data['work_days']
-        WorkTimeSlotService.validate_work_day_conflicts(request.user, work_days_data)
-        
-        professional = request.user
-        
-        # Eliminar los días de trabajo existentes del profesional
-        WorkTimeSlot.objects.filter(professional=professional).delete()
-        
-        # Crear nuevos días de trabajo
-        for work_day_data in work_days_data:
-            WorkTimeSlot.objects.create(
-                professional=professional,
-                day=work_day_data['day'],
-                start_time=work_day_data['start_time'],
-                end_time=work_day_data['end_time']
-            )
-        
+        WorkTimeSlotService.replace_work_days(request.user, work_days_data)
         return Response({"message": "Work days created successfully."}, status=status.HTTP_201_CREATED)
 
 class WorkDaysListView(APIView):
