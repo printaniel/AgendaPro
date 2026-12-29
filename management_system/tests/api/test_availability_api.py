@@ -273,7 +273,7 @@ class TestAppointmentAvailability:
         self, customer_client, url, professional, service, professionalservice_maker,
         work_time_slot_maker, monkeypatch,
     ):
-        fixed_now = datetime(2026, 6, 15, 10, 15, tzinfo=dt_timezone.utc)
+        fixed_now = timezone.make_aware(datetime(2026, 6, 15, 10, 15))
         monkeypatch.setattr(timezone, "now", lambda: fixed_now)
         professionalservice_maker(
             professional, service, price=1, duration=timedelta(hours=1)

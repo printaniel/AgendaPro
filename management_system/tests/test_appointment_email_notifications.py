@@ -36,7 +36,7 @@ WEEKDAYS = [
 
 
 def future_midday(days_ahead: int = 1, hour: int = 10):
-    return (timezone.now() + timedelta(days=days_ahead)).replace(
+    return (timezone.localtime() + timedelta(days=days_ahead)).replace(
         hour=hour, minute=0, second=0, microsecond=0
     )
 
