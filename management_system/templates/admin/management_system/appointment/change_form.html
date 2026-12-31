@@ -1,0 +1,20 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div id="content">
+  <h1>{{ title }}</h1>
+  <table>
+    <tr><th>Cliente</th><td>{{ appointment.customer }}</td></tr>
+    <tr><th>Profesional</th><td>{{ appointment.professional }}</td></tr>
+    <tr><th>Servicio</th><td>{{ appointment.service }}</td></tr>
+    <tr><th>Inicio</th><td>{{ appointment.start_at }}</td></tr>
+    <tr><th>Fin</th><td>{{ appointment.end_at }}</td></tr>
+    <tr><th>Estado</th><td>{{ appointment.get_status_display }}</td></tr>
+  </table>
+  <p class="object-tools">
+    <a href="{% url 'admin:management_system_appointment_reschedule' appointment.id %}" class="button">Reprogramar cita</a>
+    <a href="{% url 'admin:management_system_appointment_changelist' %}" class="button">Volver al listado</a>
+  </p>
+  <p class="note">Modo de solo lectura: las citas solo se crean, reprograman o cancelan desde sus operaciones propias.</p>
+</div>
+{% endblock %}

@@ -4,6 +4,7 @@ from rest_framework.views import set_rollback
 
 from management_system.domain.exceptions import (
     AppointmentConflict,
+    AppointmentPastDate,
     BlockedTimeAlreadyStarted,
     BlockedTimeConflict,
     BlockedTimeDayFullyBlocked,
@@ -21,6 +22,7 @@ from django.db import IntegrityError
 HTTP_STATUS_BY_ERROR = {
     EntityNotFound: 404,
     AppointmentConflict: 409,
+    AppointmentPastDate: 400,
     ProfessionalDoesNotOfferService: 400,
     InvalidRole: 403,
     WorkDayConflict: 409,
@@ -48,6 +50,13 @@ def domain_exception_handler(exc, context):
                 return Response(body, status=HTTP_STATUS_BY_ERROR[cls])
         return None
     elif isinstance(exc, IntegrityError):
-        return Response(str(exc), status = 409)
-        
+        set_rollback()
+        body = {
+            "error": {
+                "code": "integrity_error",
+                "message": "The operation violates a database constraint",
+            }
+        }
+        return Response(body, status=409)
+
     return drf_exception_handler(exc, context)

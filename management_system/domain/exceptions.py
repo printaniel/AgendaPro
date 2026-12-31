@@ -15,6 +15,11 @@ class ProfessionalDoesNotOfferService(DomainException):
     default_message = 'The professional doesnot offer the service'
 
 
+class AppointmentPastDate(DomainException):
+    code = 'appointment_past_date'
+    default_message = 'The appointment date cannot be in the past'
+
+
 class InvalidRole(DomainException):
     code = 'invalid_role'
     default_message = 'Invalid user role for this action'

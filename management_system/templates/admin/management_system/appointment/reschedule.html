@@ -1,0 +1,25 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div id="content">
+  <h1>{{ title }}</h1>
+  <p>Reprogramando cita <strong>{{ appointment.id }}</strong> (inicio actual: {{ appointment.start_at }})</p>
+  <form method="post" class="reschedule-form">
+    {% csrf_token %}
+    <table>
+      {{ form.as_table }}
+    </table>
+    <div class="submit-row">
+      <input type="submit" value="Guardar" class="default" />
+      <a href="{% url 'admin:management_system_appointment_change' appointment.id %}" class="button">Cancelar</a>
+    </div>
+  </form>
+  {% if messages %}
+    <ul class="messagelist">
+      {% for message in messages %}
+        <li{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endblock %}

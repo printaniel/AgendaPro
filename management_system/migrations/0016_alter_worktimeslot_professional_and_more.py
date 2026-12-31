@@ -21,6 +21,40 @@ class AddExclusionConstraintPostgresOnly(migrations.AddConstraint):
         super().database_backwards(app_label, schema_editor, from_state, to_state)
 
 
+def check_no_overlapping_confirmed_appointments(apps, schema_editor):
+    if schema_editor.connection.vendor != "postgresql":
+        return
+    Appointment = apps.get_model('management_system', 'Appointment')
+    appointments = list(
+        Appointment.objects.filter(status='confirmed').order_by(
+            'professional_id', 'start_at', 'pk'
+        )
+    )
+    conflicts = []
+    active = None
+    for appointment in appointments:
+        if (
+            active is not None
+            and active.professional_id == appointment.professional_id
+            and appointment.start_at < active.end_at
+        ):
+            conflicts.append((active, appointment))
+            if appointment.end_at > active.end_at:
+                active = appointment
+        else:
+            active = appointment
+    if conflicts:
+        detail = '; '.join(
+            f'#{first.pk} ({first.start_at}) se solapa con #{second.pk} ({second.start_at})'
+            for first, second in conflicts
+        )
+        raise RuntimeError(
+            'Existen citas confirmadas solapadas antes de aplicar la '
+            f'restricción de exclusión ({detail}). No se modificaron los datos '
+            'automáticamente; resuelva los conflictos y vuelva a intentar.'
+        )
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -75,6 +109,30 @@ class Migration(migrations.Migration):
                     ),
                 ],
                 name='exclude_overlapping_professional_blocked_times',
+            ),
+        ),
+        migrations.RunPython(
+            check_no_overlapping_confirmed_appointments,
+            migrations.RunPython.noop,
+        ),
+        AddExclusionConstraintPostgresOnly(
+            model_name='appointment',
+            constraint=django.contrib.postgres.constraints.ExclusionConstraint(
+                expressions=[
+                    ('professional', '='),
+                    (
+                        models.Func(
+                            models.F('start_at'),
+                            models.F('end_at'),
+                            models.Value('[)', output_field=models.CharField()),
+                            function='tstzrange',
+                            output_field=django.contrib.postgres.fields.ranges.DateTimeRangeField(),
+                        ),
+                        '&&',
+                    ),
+                ],
+                condition=models.Q(('status', 'confirmed')),
+                name='exclude_overlapping_confirmed_appointments',
             ),
         ),
     ]

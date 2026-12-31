@@ -1,0 +1,36 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div id="content">
+  <h1>{{ title }}</h1>
+  <p>Profesional: {{ professional.username }}</p>
+  <form method="post" class="workday-form">
+    {% csrf_token %}
+    <table>
+      <thead>
+        <tr><th>Día</th><th>Inicio</th><th>Fin</th></tr>
+      </thead>
+      <tbody>
+        {% for day in days %}
+        <tr>
+          <th>{{ day.name }}</th>
+          <td><input type="time" name="start_{{ day.key }}" value="{{ day.start }}" /></td>
+          <td><input type="time" name="end_{{ day.key }}" value="{{ day.end }}" /></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="submit-row">
+      <input type="submit" value="Guardar jornada semanal" class="default" />
+      <a href="{% url 'admin:management_system_worktimeslot_changelist' %}" class="button">Cancelar</a>
+    </div>
+  </form>
+  {% if messages %}
+    <ul class="messagelist">
+      {% for message in messages %}
+        <li{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endblock %}

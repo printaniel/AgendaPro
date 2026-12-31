@@ -1,0 +1,24 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div id="content">
+  <h1>{{ title }}</h1>
+  <form method="post" class="blockedtime-form">
+    {% csrf_token %}
+    <table>
+      {{ form.as_table }}
+    </table>
+    <div class="submit-row">
+      <input type="submit" value="Crear bloqueo" class="default" />
+      <a href="{% url 'admin:management_system_professionalblockedtime_changelist' %}" class="button">Cancelar</a>
+    </div>
+  </form>
+  {% if messages %}
+    <ul class="messagelist">
+      {% for message in messages %}
+        <li{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endblock %}

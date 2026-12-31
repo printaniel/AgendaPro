@@ -101,6 +101,23 @@ class Appointment(models.Model):
                 condition=models.Q(end_at__gt=models.F("start_at")),
                 name="appointment_end_after_start",
             ),
+            ExclusionConstraint(
+                name="exclude_overlapping_confirmed_appointments",
+                expressions=[
+                    ("professional", RangeOperators.EQUAL),
+                    (
+                        Func(
+                            F("start_at"),
+                            F("end_at"),
+                            Value("[)", output_field=models.CharField()),
+                            function="tstzrange",
+                            output_field=DateTimeRangeField(),
+                        ),
+                        RangeOperators.OVERLAPS,
+                    ),
+                ],
+                condition=models.Q(status="confirmed"),
+            ),
         ]
         indexes = [
             models.Index(fields=["professional", "status", "start_at", "end_at"]),
