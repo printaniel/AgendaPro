@@ -96,7 +96,7 @@ class TestCancelAndEditConcurrency:
         def cancel_worker():
             try:
                 appointment = Appointment.objects.get(pk=seed.pk)
-                AppointmentService.cancel_appointment(appointment)
+                AppointmentService.cancel_appointment(appointment, customer)
                 return "ok"
             finally:
                 connection.close()
@@ -140,7 +140,7 @@ class TestCancelAndEditConcurrency:
                 stale_appointment = Appointment.objects.get(pk=seed.pk)
                 cancel_loaded.set()
                 cancel_go.wait(timeout=30)
-                AppointmentService.cancel_appointment(stale_appointment)
+                AppointmentService.cancel_appointment(stale_appointment, customer)
                 return "ok"
             finally:
                 connection.close()
@@ -178,10 +178,63 @@ class TestCancelAndEditConcurrency:
             professional, customer, service, start_at
         )
         stale_appointment = Appointment.objects.get(pk=seed.pk)
-        AppointmentService.cancel_appointment(seed)
+        AppointmentService.cancel_appointment(seed, customer)
 
         with pytest.raises(EntityNotFound):
-            AppointmentService.cancel_appointment(stale_appointment)
+            AppointmentService.cancel_appointment(stale_appointment, customer)
 
         seed.refresh_from_db()
         assert seed.status == Appointment.Status.CANCELLED
+
+    def test_complete_and_cancel_only_one_succeeds(
+        self, professional, customer, service,
+    ):
+        start_at = timezone.now() + timedelta(days=7)
+        seed = self._make_appointment(
+            professional, customer, service, start_at
+        )
+        complete_loaded = threading.Event()
+        complete_go = threading.Event()
+
+        def complete_worker():
+            try:
+                stale_appointment = Appointment.objects.get(pk=seed.pk)
+                complete_loaded.set()
+                complete_go.wait(timeout=30)
+                AppointmentService.complete_appointment(stale_appointment)
+                return "ok"
+            except EntityNotFound:
+                return "entity_not_found"
+            finally:
+                connection.close()
+
+        def cancel_worker():
+            try:
+                appointment = Appointment.objects.get(pk=seed.pk)
+                complete_go.wait(timeout=30)
+                AppointmentService.cancel_appointment(appointment, customer)
+                return "ok"
+            except EntityNotFound:
+                return "entity_not_found"
+            finally:
+                connection.close()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            complete_future = pool.submit(complete_worker)
+            try:
+                assert complete_loaded.wait(timeout=30)
+                cancel_future = pool.submit(cancel_worker)
+            finally:
+                complete_go.set()
+            complete_result = complete_future.result(timeout=30)
+            cancel_result = cancel_future.result(timeout=30)
+
+        results = [complete_result, cancel_result]
+        assert results.count("ok") == 1
+        assert results.count("entity_not_found") == 1
+
+        seed.refresh_from_db()
+        if complete_result == "ok":
+            assert seed.status == Appointment.Status.COMPLETED
+        else:
+            assert seed.status == Appointment.Status.CANCELLED

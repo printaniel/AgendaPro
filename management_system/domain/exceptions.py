@@ -20,6 +20,11 @@ class AppointmentPastDate(DomainException):
     default_message = 'The appointment date cannot be in the past'
 
 
+class AppointmentAlreadyStarted(DomainException):
+    code = 'appointment_already_started'
+    default_message = 'The appointment has already started'
+
+
 class InvalidRole(DomainException):
     code = 'invalid_role'
     default_message = 'Invalid user role for this action'

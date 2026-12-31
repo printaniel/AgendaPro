@@ -5,6 +5,7 @@ from management_system.services.blocked_times_services import BlockedTimeService
 from management_system.services.work_days_services import WorkTimeSlotService
 from management_system.services.email_services import send_appointment_confirmation
 from management_system.domain.exceptions import (
+    AppointmentAlreadyStarted,
     AppointmentConflict,
     AppointmentPastDate,
     EntityNotFound,
@@ -84,6 +85,7 @@ class AppointmentService:
         appointment.refresh_from_db()
         if appointment.status != Appointment.Status.CONFIRMED:
             raise EntityNotFound('not cancelled appointment', appointment.id)
+        AppointmentService._ensure_customer_cannot_modify_started_appointment(appointment, user)
         if new_start_at:
             appointment.start_at = new_start_at
             appointment.end_at = new_start_at + appointment.duration
@@ -108,11 +110,21 @@ class AppointmentService:
     
     @staticmethod
     @transaction.atomic
-    def cancel_appointment(appointment: Appointment, now = None):     
+    def complete_appointment(appointment: Appointment):
         User.objects.select_for_update().get(id=appointment.professional_id)
         appointment.refresh_from_db()
         if appointment.status != Appointment.Status.CONFIRMED:
             raise EntityNotFound('not cancelled appointment', appointment.id)
+        appointment.transaction_to(Appointment.Status.COMPLETED)
+
+    @staticmethod
+    @transaction.atomic
+    def cancel_appointment(appointment: Appointment, user: User, now = None):     
+        User.objects.select_for_update().get(id=appointment.professional_id)
+        appointment.refresh_from_db()
+        if appointment.status != Appointment.Status.CONFIRMED:
+            raise EntityNotFound('not cancelled appointment', appointment.id)
+        AppointmentService._ensure_customer_cannot_modify_started_appointment(appointment, user)
         now = now or timezone.now()
         late_cancelled = appointment.start_at - now < LATE_CANCELLED_TIME
         if late_cancelled: 
@@ -129,6 +141,15 @@ class AppointmentService:
             raise EntityNotFound('not cancelled appointment', appointment_id)
         return appointment
     
+    def _ensure_customer_cannot_modify_started_appointment(appointment: Appointment, user: User):
+        if (
+            user is not None
+            and user.role == User.Role.CUSTOMER
+            and not getattr(user, 'is_staff', False)
+            and appointment.start_at <= timezone.now()
+        ):
+            raise AppointmentAlreadyStarted()
+
     def _validate_customer_professional_role(user: User):
         if not user or (not getattr(user, 'is_staff', False) and user.role not in ['professional', 'customer']):
             raise InvalidRole('edit appointment')

@@ -3,6 +3,7 @@ from rest_framework.views import exception_handler as drf_exception_handler
 from rest_framework.views import set_rollback
 
 from management_system.domain.exceptions import (
+    AppointmentAlreadyStarted,
     AppointmentConflict,
     AppointmentPastDate,
     BlockedTimeAlreadyStarted,
@@ -22,6 +23,7 @@ from django.db import IntegrityError
 HTTP_STATUS_BY_ERROR = {
     EntityNotFound: 404,
     AppointmentConflict: 409,
+    AppointmentAlreadyStarted: 409,
     AppointmentPastDate: 400,
     ProfessionalDoesNotOfferService: 400,
     InvalidRole: 403,

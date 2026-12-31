@@ -13,7 +13,11 @@ from management_system.api.serializers import (
 from management_system.models import Appointment, User
 from management_system.services.appointments_services import AppointmentService
 from management_system.domain.exceptions import InvalidRole
-from management_system.api.permissions import IsAppointmentOwnerOrAdmin, IsEmailVerifiedForBooking
+from management_system.api.permissions import (
+    IsAppointmentOwnerOrAdmin,
+    IsAppointmentProfessional,
+    IsEmailVerifiedForBooking,
+)
 from management_system.api.command_builders import build_create_appointment_command
 
 
@@ -78,8 +82,22 @@ class AppointmentCancelView(APIView):
 
         self.check_object_permissions(request, appointment)
 
-        AppointmentService.cancel_appointment(appointment)
+        AppointmentService.cancel_appointment(appointment, request.user)
         return Response({"message": f"Appointment with id {pk} has been cancelled"}, status = status.HTTP_200_OK)
+
+
+class AppointmentCompleteView(APIView):
+
+    permission_classes = [IsAuthenticated, IsAppointmentProfessional]
+
+    def post(self, request, pk):
+        appointment = AppointmentService.get_not_cancelled_appointment(pk)
+
+        self.check_object_permissions(request, appointment)
+
+        AppointmentService.complete_appointment(appointment)
+        read_serializer = ReadAppointmentSerializer(instance = appointment)
+        return Response(read_serializer.data, status = status.HTTP_200_OK)
         
         
         

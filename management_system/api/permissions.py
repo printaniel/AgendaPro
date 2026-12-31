@@ -52,6 +52,12 @@ class IsAppointmentOwnerOrAdmin(BasePermission):
 
         return request.user == appointment.professional or request.user == appointment.customer
     
+class IsAppointmentProfessional(BasePermission):
+
+    def has_object_permission(self, request, view, appointment: Appointment):
+        return request.user.is_authenticated and request.user == appointment.professional
+
+
 class IsProfessionalServiceOwnerOrAdmin(BasePermission):
     
     def has_object_permission(self, request, view, professional_service: ProfessionalService):

@@ -279,7 +279,7 @@ class AppointmentAdmin(admin.ModelAdmin):
     def cancel_appointments(self, request, queryset):
         for appointment in queryset:
             try:
-                AppointmentService.cancel_appointment(appointment)
+                AppointmentService.cancel_appointment(appointment, request.user)
             except DomainException as exc:
                 self.message_user(
                     request,
