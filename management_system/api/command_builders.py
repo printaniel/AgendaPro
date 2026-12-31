@@ -16,5 +16,6 @@ def build_create_appointment_command(actor: User, validated_data: dict) -> Creat
         customer = customer,
         professional = professional, 
         service = validated_data['service'],
-        start_at = validated_data['start_at'] 
+        start_at = validated_data['start_at'],
+        created_by = actor,
     )

@@ -8,4 +8,5 @@ class CreateAppointmentCommand:
     professional: User
     service: Service
     start_at: datetime 
+    created_by: User
     

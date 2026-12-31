@@ -197,6 +197,7 @@ class AppointmentAdmin(admin.ModelAdmin):
                     professional=data["professional"],
                     service=data["service"],
                     start_at=data["start_at"],
+                    created_by=request.user,
                 )
                 try:
                     AppointmentService.create_appointment(command)

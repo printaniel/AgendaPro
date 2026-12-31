@@ -314,6 +314,7 @@ class TestAppointmentServiceRules:
             professional=professional,
             service=service,
             start_at=timezone.now() - timedelta(hours=1),
+            created_by=customer,
         )
         with pytest.raises(AppointmentPastDate):
             AppointmentService.create_appointment(command)

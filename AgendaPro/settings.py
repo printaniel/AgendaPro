@@ -162,6 +162,8 @@ AUTH_PASSWORD_VALIDATORS = [ {"NAME": "django.contrib.auth.password_validation."
                             {"NAME": "django.contrib.auth.password_validation." "CommonPasswordValidator"},
                             {"NAME": "django.contrib.auth.password_validation." "NumericPasswordValidator"}, ]
 
+MAX_PENDING_APPOINTMENTS_PER_PROFESSIONAL = 5
+
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),

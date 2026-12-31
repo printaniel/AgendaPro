@@ -149,6 +149,7 @@ class TestBlockedTimeConcurrency:
                     professional=professional,
                     service=service,
                     start_at=start_at,
+                    created_by=customer,
                 )
                 AppointmentService.create_appointment(command)
                 return "appointment_ok"

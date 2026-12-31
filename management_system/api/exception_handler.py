@@ -5,6 +5,7 @@ from rest_framework.views import set_rollback
 from management_system.domain.exceptions import (
     AppointmentAlreadyStarted,
     AppointmentConflict,
+    AppointmentLimitReached,
     AppointmentPastDate,
     BlockedTimeAlreadyStarted,
     BlockedTimeConflict,
@@ -24,6 +25,7 @@ HTTP_STATUS_BY_ERROR = {
     EntityNotFound: 404,
     AppointmentConflict: 409,
     AppointmentAlreadyStarted: 409,
+    AppointmentLimitReached: 409,
     AppointmentPastDate: 400,
     ProfessionalDoesNotOfferService: 400,
     InvalidRole: 403,

@@ -9,6 +9,19 @@ class DomainException(Exception):
 class AppointmentConflict(DomainException):
     code = 'appointment_conflict'
     default_message = 'There is an appointment with this data'
+
+
+class AppointmentLimitReached(DomainException):
+    code = 'appointment_limit_reached'
+
+    def __init__(self, limit=None, message=None):
+        from django.conf import settings
+
+        if limit is None:
+            limit = settings.MAX_PENDING_APPOINTMENTS_PER_PROFESSIONAL
+        if message is None:
+            message = f'Ya tienes {limit} citas pendientes con este profesional'
+        super().__init__(message)
     
 class ProfessionalDoesNotOfferService(DomainException):
     code = 'service_not_offered'

@@ -7,6 +7,7 @@ from management_system.services.email_services import send_appointment_confirmat
 from management_system.domain.exceptions import (
     AppointmentAlreadyStarted,
     AppointmentConflict,
+    AppointmentLimitReached,
     AppointmentPastDate,
     EntityNotFound,
     InvalidRole,
@@ -14,6 +15,7 @@ from management_system.domain.exceptions import (
     )
 from management_system.domain.commands import CreateAppointmentCommand
 from datetime import timedelta, datetime
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -34,6 +36,17 @@ class AppointmentService:
         with transaction.atomic():
             
             User.objects.select_for_update().get(id=cmd.professional.id)
+
+            if cmd.created_by.role == User.Role.CUSTOMER and not cmd.created_by.is_staff:
+                limit = settings.MAX_PENDING_APPOINTMENTS_PER_PROFESSIONAL
+                pending_count = Appointment.objects.filter(
+                    customer=cmd.customer,
+                    professional=cmd.professional,
+                    status=Appointment.Status.CONFIRMED,
+                    start_at__gt=timezone.now(),
+                ).count()
+                if pending_count >= limit:
+                    raise AppointmentLimitReached(limit)
             
             if Appointment.objects.filter(
                 professional=cmd.professional,
