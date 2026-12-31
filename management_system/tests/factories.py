@@ -15,6 +15,7 @@ class UserFactory(DjangoModelFactory):
     email = factory.LazyAttribute(lambda o: f"{o.username}@example.com")
     password = DEFAULT_PASSWORD
     role = 'customer'
+    email_verified = True
     
     @classmethod
     def _create(cls, model_class, *args, **kwargs):

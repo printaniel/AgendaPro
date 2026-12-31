@@ -138,6 +138,9 @@ MAILERS = {
 
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'no-reply@agendapro.local')
 
+BACKEND_BASE_URL = os.environ.get('BACKEND_BASE_URL', 'http://localhost:8000')
+EMAIL_VERIFICATION_TIMEOUT = 20 * 60
+
 AUTH_USER_MODEL = 'management_system.User'
 
 REST_FRAMEWORK  = {
@@ -149,7 +152,8 @@ REST_FRAMEWORK  = {
     ],
     'DEFAULT_THROTTLE_RATES': {
         'anon': '20/min',
-        'login': '5/min'
+        'login': '5/min',
+        'resend_verification': '1/min'
     }
 }
 

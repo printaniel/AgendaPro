@@ -7,15 +7,20 @@ from management_system.models import User
 from management_system.api.serializers import UserUpdateSerializer, PublicProfessionalSerializer, UserRegisterSerilizer
 from management_system.api.permissions import IsProfessionalOrAdmin, IsOwnerOrAdmin
 from management_system.domain.exceptions import EntityNotFound
+from management_system.services import email_services
 
 class ProfessionalCreateView(APIView):
     
     permission_classes = [AllowAny]  
      
     def post(self, request):
-        serializer = UserRegisterSerilizer(data = request.data)     
+        serializer = UserRegisterSerilizer(
+            data = request.data,
+            context = {"role": "professional"},
+        )     
         if serializer.is_valid():
-            serializer.save(role = 'professional')
+            user = serializer.save(role = 'professional')
+            email_services.send_verification_email_safely(user)
             return Response(serializer.data, status = status.HTTP_201_CREATED)
         return Response({"error": serializer.errors}, status = status.HTTP_400_BAD_REQUEST)
     

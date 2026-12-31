@@ -2,8 +2,9 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateTimeRangeField, RangeOperators
 from django.db import models
 from django.contrib.auth.models import AbstractUser, UserManager as DjangoUserManager
-from django.db.models import F, Func, Value
+from django.db.models import F, Func, Q, Value
 from django.db.models.expressions import ExpressionWrapper
+from django.db.models.functions import Lower
 
 
 class UserQuerySet(models.QuerySet):
@@ -31,7 +32,18 @@ class User(AbstractUser):
         PROFESSIONAL = 'professional', 'Professional'
         CUSTOMER = 'customer', 'Customer'
     role = models.CharField(max_length = 50,choices = Role.choices)
+    email_verified = models.BooleanField(default=False)
     objects = UserManager()
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                Lower("email"),
+                "role",
+                condition=~Q(email=""),
+                name="unique_email_per_role",
+            ),
+        ]
     
     def __str__(self):
         return self.username
