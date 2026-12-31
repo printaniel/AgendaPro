@@ -11,6 +11,14 @@ from management_system.models import (
 from django.utils import timezone
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
+from management_system.services import email_services
+
+
+def _email_is_taken(email, role, exclude_user_id=None):
+    queryset = User.objects.filter(role=role, email__iexact=email)
+    if exclude_user_id is not None:
+        queryset = queryset.exclude(pk=exclude_user_id)
+    return queryset.exists()
 
 class ReadUserSerializer(serializers.ModelSerializer):
     email = serializers.EmailField()
@@ -29,6 +37,14 @@ class UserRegisterSerilizer(serializers.ModelSerializer):
         fields = ['id','username', 'password', 'email']
         read_only_fields = ['id']
         
+    def validate_email(self, email):
+        role = self.context.get("role")
+        if role and _email_is_taken(email, role):
+            raise serializers.ValidationError(
+                "This email is already in use for this role."
+            )
+        return email
+
     def validate(self, attrs):
         candidate = User(username = attrs.get('username',''), email = attrs.get('email',''))
         
@@ -37,7 +53,7 @@ class UserRegisterSerilizer(serializers.ModelSerializer):
         except DjangoValidationError as e:
             raise serializers.ValidationError({"password":list(e.messages)})
         return attrs    
-        
+
     def create(self, validated_data):       
         password = validated_data.pop("password")
         user = User.objects.create_user(password = password, **validated_data)
@@ -51,14 +67,33 @@ class UserUpdateSerializer(serializers.ModelSerializer):
         fields = ['id','username','email']
         read_only_fields = ['id']
         
-    def update(self, instance: User, validated_data):       
+    def validate_email(self, email):
+        instance = self.instance
+        role = instance.role if instance is not None else self.context.get("role")
+        exclude_user_id = instance.pk if instance is not None else None
+        if role and _email_is_taken(email, role, exclude_user_id=exclude_user_id):
+            raise serializers.ValidationError(
+                "This email is already in use for this role."
+            )
+        return email
+
+    def update(self, instance: User, validated_data):
         if 'username' in validated_data:
             instance.username = validated_data.pop('username')
-    
+
+        email_changed = False
         if 'email' in validated_data:
-            instance.email = validated_data.pop('email')
+            new_email = validated_data.pop('email')
+            old_email = (instance.email or "").strip().casefold()
+            if old_email != new_email.strip().casefold():
+                instance.email = new_email
+                instance.email_verified = False
+                email_changed = True
         instance.save()
-    
+
+        if email_changed:
+            email_services.send_verification_email_safely(instance)
+
         return instance
     
     

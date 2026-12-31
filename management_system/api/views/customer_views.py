@@ -7,6 +7,7 @@ from management_system.api.serializers import UserRegisterSerilizer, ReadUserSer
 from management_system.models import User
 from management_system.api.permissions import IsCustomerOrAdmin, IsOwnerOrAdmin
 from management_system.domain.exceptions import EntityNotFound
+from management_system.services import email_services
 
 
 class CustomerCreateView(APIView):
@@ -15,10 +16,14 @@ class CustomerCreateView(APIView):
 
     def post(self, request):
 
-        serializer = UserRegisterSerilizer(data = request.data)
+        serializer = UserRegisterSerilizer(
+            data = request.data,
+            context = {"role": "customer"},
+        )
 
         if serializer.is_valid():
-            serializer.save(role = 'customer')
+            user = serializer.save(role = 'customer')
+            email_services.send_verification_email_safely(user)
             return Response(serializer.data, status = status.HTTP_201_CREATED)
         return Response({"error":serializer.errors}, status = status.HTTP_400_BAD_REQUEST )
 

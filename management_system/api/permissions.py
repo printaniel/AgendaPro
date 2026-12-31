@@ -1,6 +1,20 @@
 from rest_framework.permissions import BasePermission
 from management_system.models import Appointment, ProfessionalService
 
+
+class IsEmailVerifiedForBooking(BasePermission):
+    message = "Email address must be verified before booking an appointment."
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+        if user.is_staff:
+            return True
+        if user.role == "customer":
+            return bool(user.email_verified)
+        return True
+
 class IsProfessionalOrAdmin(BasePermission):
     
     def has_permission(self, request, view):

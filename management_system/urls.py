@@ -4,6 +4,7 @@ from management_system.api.views import (
     availability_views,
     blocked_times_views,
     customer_views,
+    email_verification_views,
     professional_views,
     professionalservice_views,
     service_views,
@@ -15,6 +16,8 @@ from management_system.api.views import (
 urlpatterns = [
     path('auth/login/',user_views.LoginView.as_view(), name = 'login'),
     path('auth/refresh/', user_views.CookieTokenRefreshView.as_view(), name = 'refresh'),
+    path('auth/verify-email/<str:token>/', email_verification_views.VerifyEmailView.as_view(), name = 'verify_email'),
+    path('auth/resend-verification/', email_verification_views.ResendVerificationEmailView.as_view(), name = 'resend_verification'),
     # User
     path('user/list/', user_views.UserListView.as_view(), name = 'user_list'),
     path('user/role-list/', user_views.RoleSeparetedUserListView.as_view(), name = 'user_role_list'),

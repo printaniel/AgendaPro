@@ -13,14 +13,14 @@ from management_system.api.serializers import (
 from management_system.models import Appointment, User
 from management_system.services.appointments_services import AppointmentService
 from management_system.domain.exceptions import InvalidRole
-from management_system.api.permissions import IsAppointmentOwnerOrAdmin
+from management_system.api.permissions import IsAppointmentOwnerOrAdmin, IsEmailVerifiedForBooking
 from management_system.api.command_builders import build_create_appointment_command
 
 
 
 class AppointmentCreateView(APIView):
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsEmailVerifiedForBooking]
 
     def post(self, request):
           

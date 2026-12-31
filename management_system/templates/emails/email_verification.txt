@@ -1,0 +1,9 @@
+Hello {{ username }},
+
+Please verify your email address by visiting the following link:
+
+{{ verification_url }}
+
+This link expires in {{ timeout_minutes }} minutes.
+
+If you did not create this account, you can ignore this email.
